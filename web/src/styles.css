@@ -85,9 +85,19 @@ button { font-family: inherit; cursor: pointer; }
 
 /* ---------- 源码面板（Overleaf 左栏） ---------- */
 .source-pane {
-  flex: 0 0 340px; min-width: 0; display: flex; flex-direction: column;
+  flex: 0 0 auto; min-width: 0; display: flex; flex-direction: column;
   border-right: 1px solid var(--border); background: var(--panel); min-height: 0;
 }
+/* 可拖动分栏手柄 */
+.splitter {
+  flex: 0 0 5px; cursor: col-resize; position: relative; z-index: 5;
+  background: transparent; transition: background .15s;
+}
+.splitter::after {
+  content: ''; position: absolute; left: 2px; top: 0; bottom: 0; width: 1px;
+  background: var(--border);
+}
+.splitter:hover, .splitter:active { background: rgba(28, 126, 214, .18); }
 .source-pane-head {
   display: flex; align-items: center; gap: 8px;
   padding: 10px 12px 6px; font-size: 14px;
@@ -207,7 +217,7 @@ button { font-family: inherit; cursor: pointer; }
 
 /* ---------- 侧栏 ---------- */
 .side-col {
-  flex: 0 0 360px; border-left: 1px solid var(--border); background: var(--panel);
+  flex: 0 0 auto; border-left: 1px solid var(--border); background: var(--panel);
   display: flex; flex-direction: column; min-height: 0; overflow: hidden;
 }
 .sidebar { display: flex; flex-direction: column; min-height: 0; }

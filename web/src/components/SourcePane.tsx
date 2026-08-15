@@ -6,6 +6,7 @@ interface Props {
   files: string[]
   mainTex: string
   projectDir?: string
+  width?: number
   onSaved: (silent: boolean) => Promise<void>
   onError: (message: string) => void
   onCollapse: () => void
@@ -18,6 +19,7 @@ export default function SourcePane({
   files,
   mainTex,
   projectDir,
+  width,
   onSaved,
   onError,
   onCollapse,
@@ -115,7 +117,7 @@ export default function SourcePane({
           : ''
 
   return (
-    <div className="source-pane">
+    <div className="source-pane" style={{ width: width ?? 340 }}>
       <div className="source-pane-head">
         <b>源码</b>
         <span className={`source-status ${status}`}>{statusLabel}</span>

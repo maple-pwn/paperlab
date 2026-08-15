@@ -49,6 +49,8 @@ export default function App() {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [sourceOpen, setSourceOpen] = useState(true)
+  const [sourceWidth, setSourceWidth] = useState(340)
+  const [sideWidth, setSideWidth] = useState(360)
   const [toast, setToast] = useState<Toast | null>(null)
 
   const toastTimer = useRef<number | null>(null)
@@ -202,6 +204,31 @@ export default function App() {
     } catch {
       notify('error', `项目目录：${project.dir}`)
     }
+  }
+
+  const startPanelDrag = (e: React.PointerEvent, side: 'source' | 'side') => {
+    e.preventDefault()
+    const startX = e.clientX
+    const startWidth = side === 'source' ? sourceWidth : sideWidth
+    const min = side === 'source' ? 240 : 280
+    const max = side === 'source' ? 620 : 560
+
+    const onMove = (ev: PointerEvent) => {
+      const delta = side === 'source' ? ev.clientX - startX : startX - ev.clientX
+      const next = Math.min(Math.max(startWidth + delta, min), max)
+      if (side === 'source') setSourceWidth(next)
+      else setSideWidth(next)
+    }
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
   }
 
   const saveAnnotation = async () => {
@@ -359,18 +386,26 @@ export default function App() {
 
       <main className="workspace">
         {sourceOpen && project && pid && (
-          <SourcePane
-            pid={pid}
-            files={project.files}
-            mainTex={project.mainTex}
-            projectDir={project.dir}
-            onSaved={async (silent: boolean) => {
-              await refreshAll(pid)
-              if (!silent) notify('ok', '源码已写入本地文件。')
-            }}
-            onError={(msg) => notify('error', msg)}
-            onCollapse={() => setSourceOpen(false)}
-          />
+          <>
+            <SourcePane
+              pid={pid}
+              files={project.files}
+              mainTex={project.mainTex}
+              projectDir={project.dir}
+              width={sourceWidth}
+              onSaved={async (silent: boolean) => {
+                await refreshAll(pid)
+                if (!silent) notify('ok', '源码已写入本地文件。')
+              }}
+              onError={(msg) => notify('error', msg)}
+              onCollapse={() => setSourceOpen(false)}
+            />
+            <div
+              className="splitter"
+              onPointerDown={(e) => startPanelDrag(e, 'source')}
+              onDoubleClick={() => setSourceWidth(340)}
+            />
+          </>
         )}
 
         <section className="preview-col">
@@ -402,7 +437,12 @@ export default function App() {
           )}
         </section>
 
-        <aside className="side-col">
+        <div
+          className="splitter"
+          onPointerDown={(e) => startPanelDrag(e, 'side')}
+          onDoubleClick={() => setSideWidth(360)}
+        />
+        <aside className="side-col" style={{ width: sideWidth }}>
           <RevisionPanel
             running={revisionRunning}
             latestResult={revisionStatus?.result ?? revisions?.latestResult ?? null}
