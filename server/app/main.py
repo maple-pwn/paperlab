@@ -1,0 +1,256 @@
+"""PaperLab FastAPI 应用。
+
+职责：
+- 项目 CRUD 与源文件读写
+- 触发 LaTeX 编译、提供 HTML 预览
+- 批注增删改查
+- 通过 dsh-paperlab 插件触发 AI 修订，并展示 git diff
+"""
+from __future__ import annotations
+
+import uuid
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import compile_service, dsh_client, project_store as ps
+from .config import CORS_ORIGINS
+
+app = FastAPI(title="PaperLab", version="0.1.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# ---------- 请求模型 ----------
+
+class CreateProjectRequest(BaseModel):
+    name: str | None = None
+
+
+class SaveFileRequest(BaseModel):
+    content: str
+
+
+class AnnotationCreate(BaseModel):
+    pid: str
+    excerpt: str = ""
+    comment: str = Field(min_length=1, max_length=4000)
+    kind: str = "suggestion"  # suggestion | issue | question
+
+
+class AnnotationPatch(BaseModel):
+    pid: str | None = None
+    excerpt: str | None = None
+    comment: str | None = Field(default=None, max_length=4000)
+    kind: str | None = None
+    status: str | None = None  # open | resolved
+
+
+class RevisionRequest(BaseModel):
+    instruction: str = Field(default="", max_length=8000)
+
+
+# ---------- 健康检查 ----------
+
+@app.get("/api/health")
+def health() -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "pluginReachable": dsh_client.plugin_health(),
+        "pluginUrl": dsh_client.PLUGIN_URL,
+    }
+
+
+# ---------- 项目 ----------
+
+@app.get("/api/projects")
+def list_projects() -> list[dict[str, Any]]:
+    return ps.list_projects()
+
+
+@app.post("/api/projects", status_code=201)
+def create_project(req: CreateProjectRequest) -> dict[str, Any]:
+    return ps.create_project(req.name)
+
+
+@app.get("/api/projects/{pid}")
+def get_project(pid: str) -> dict[str, Any]:
+    return ps.project_info(pid)
+
+
+@app.get("/api/projects/{pid}/files/{relpath:path}")
+def read_file(pid: str, relpath: str) -> dict[str, Any]:
+    return {"path": relpath, "content": ps.read_source_file(pid, relpath)}
+
+
+@app.put("/api/projects/{pid}/files/{relpath:path}")
+def write_file(pid: str, relpath: str, req: SaveFileRequest) -> dict[str, Any]:
+    project = ps.resolve_project(pid)
+    result = ps.write_source_file(pid, relpath, req.content)
+    ps.snapshot(project, f"edit: {relpath}")
+    return result
+
+
+@app.post("/api/projects/{pid}/upload")
+async def upload_archive(pid: str, file: UploadFile) -> dict[str, Any]:
+    data = await file.read()
+    return ps.upload_archive(pid, data, file.filename or "upload.zip")
+
+
+# ---------- 编译与预览 ----------
+
+@app.post("/api/projects/{pid}/compile")
+def compile_project(pid: str) -> dict[str, Any]:
+    try:
+        return compile_service.compile_project(pid)
+    except ps.NotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/projects/{pid}/preview", response_class=PlainTextResponse)
+def preview(pid: str) -> PlainTextResponse:
+    try:
+        return PlainTextResponse(compile_service.preview_html(pid), media_type="text/html")
+    except ps.NotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ps.ConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/api/projects/{pid}/paragraphs")
+def paragraphs(pid: str) -> list[dict[str, str]]:
+    return compile_service.preview_paragraphs(pid)
+
+
+# ---------- 批注 ----------
+
+@app.get("/api/projects/{pid}/annotations")
+def list_annotations(pid: str) -> list[dict[str, Any]]:
+    project = ps.resolve_project(pid)
+    return ps.load_annotations(project)
+
+
+@app.post("/api/projects/{pid}/annotations", status_code=201)
+def create_annotation(pid: str, req: AnnotationCreate) -> dict[str, Any]:
+    project = ps.resolve_project(pid)
+    anns = ps.load_annotations(project)
+    ann = {
+        "id": uuid.uuid4().hex[:10],
+        "pid": req.pid,
+        "excerpt": req.excerpt,
+        "comment": req.comment,
+        "kind": req.kind,
+        "status": "open",
+        "createdAt": ps.now(),
+        "resolvedIn": None,
+    }
+    anns.append(ann)
+    ps.save_annotations(project, anns)
+    return ann
+
+
+@app.patch("/api/projects/{pid}/annotations/{aid}")
+def update_annotation(pid: str, aid: str, req: AnnotationPatch) -> dict[str, Any]:
+    project = ps.resolve_project(pid)
+    anns = ps.load_annotations(project)
+    for ann in anns:
+        if ann.get("id") == aid:
+            patch = req.model_dump(exclude_unset=True)
+            if patch.get("status") == "resolved" and ann.get("status") != "resolved":
+                ann["resolvedAt"] = ps.now()
+            ann.update({k: v for k, v in patch.items() if v is not None})
+            ann["updatedAt"] = ps.now()
+            ps.save_annotations(project, anns)
+            return ann
+    raise HTTPException(status_code=404, detail="批注不存在")
+
+
+@app.delete("/api/projects/{pid}/annotations/{aid}", status_code=204)
+def delete_annotation(pid: str, aid: str) -> None:
+    project = ps.resolve_project(pid)
+    anns = ps.load_annotations(project)
+    kept = [a for a in anns if a.get("id") != aid]
+    if len(kept) == len(anns):
+        raise HTTPException(status_code=404, detail="批注不存在")
+    ps.save_annotations(project, kept)
+
+
+# ---------- 修订 ----------
+
+@app.get("/api/projects/{pid}/revisions")
+def list_revisions(pid: str) -> dict[str, Any]:
+    project = ps.resolve_project(pid)
+    result = ps.read_revision_result(project)
+    request = ps.read_revision_request(project)
+    return {
+        "commits": ps.git_log(project),
+        "pending": request if (request and not result) else None,
+        "latestResult": result,
+    }
+
+
+@app.post("/api/projects/{pid}/revisions", status_code=202)
+def start_revision(pid: str, req: RevisionRequest) -> dict[str, Any]:
+    project = ps.resolve_project(pid)
+    existing = ps.read_revision_result(project)
+    if ps.read_revision_request(project) and not existing:
+        raise HTTPException(status_code=409, detail="已有一轮修订正在进行")
+
+    checkpoint = ps.snapshot(project, "checkpoint: 修订前快照")
+    ps.write_revision_request(project, req.instruction, dsh_client.PLUGIN_URL)
+
+    ok, message = dsh_client.trigger_revision(str(project), req.instruction)
+    if not ok:
+        # 回滚请求标记，避免前端一直显示 running
+        req_file = project / ".paperlab" / "revision-request.json"
+        if req_file.exists():
+            req_file.unlink()
+        raise HTTPException(status_code=503, detail=message)
+
+    return {
+        "accepted": True,
+        "message": message,
+        "checkpoint": checkpoint,
+    }
+
+
+@app.get("/api/projects/{pid}/revisions/latest")
+def latest_revision(pid: str) -> dict[str, Any]:
+    project = ps.resolve_project(pid)
+    result = ps.read_revision_result(project)
+    request = ps.read_revision_request(project)
+    if result:
+        diff = ""
+        base, head = result.get("baseCommit"), result.get("headCommit")
+        if base and head:
+            diff = ps.git_diff(project, base, head)
+        elif head:
+            diff = ps.git_show(project, head)
+        return {"status": "done", "request": request, "result": result, "diff": diff}
+    if request:
+        return {"status": "running", "request": request, "result": None, "diff": ""}
+    return {"status": "idle", "request": None, "result": None, "diff": ""}
+
+
+@app.get("/api/projects/{pid}/revisions/{rev}")
+def revision_detail(pid: str, rev: str) -> dict[str, Any]:
+    project = ps.resolve_project(pid)
+    return {"commit": rev, "diff": ps.git_show(project, rev)}
+
+
+# ---------- 静态资源（构建后的 React 应用） ----------
+
+_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
+if _DIST.exists():
+    app.mount("/", StaticFiles(directory=str(_DIST), html=True), name="web")

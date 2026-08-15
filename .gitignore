@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+plugin/lib/
+
+# 本地联调产物（不要提交）
+.dsh-test/
+.data-local/
+.data/
+*.log
+
+# PaperLab per-project artifacts are kept inside .paperlab/
+.paperlab/
+
+# OS
+.DS_Store

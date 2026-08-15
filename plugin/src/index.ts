@@ -1,0 +1,220 @@
+/** dsh-paperlab：DeepSeek Harness 论文迭代修改插件。 */
+import { randomUUID } from 'node:crypto'
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+
+import type { Context } from '@deepseek-ai/cordis'
+import Schema from '@deepseek-ai/schemastery'
+import type {} from '@deepseek-ai/dsh-agent'
+import type {} from '@deepseek-ai/dsh-agent-default-model'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import type {} from '@deepseek-ai/dsh-system-prompt'
+import type {} from '@deepseek-ai/dsh-tools'
+
+import * as backend from './backend.ts'
+import { buildRevisionPrompt, SYSTEM_PROMPT_SECTION } from './prompt.ts'
+import { startTriggerServer } from './server.ts'
+import { registerTools } from './tools.ts'
+
+export const name = 'dsh-paperlab'
+export const inject = ['tools', 'systemPrompt', 'agents', 'agentDefaultModel'] as const
+
+export interface Config {
+  /** 工作台（FastAPI）触发 AI 修订的 HTTP 端口。 */
+  triggerPort: number
+  /** 编译检查命令（在论文项目目录内执行）。 */
+  latexCommand: string
+  /** 编译检查超时（秒）。 */
+  maxCompileTimeoutSec: number
+}
+
+export const Config = Schema.object({
+  triggerPort: Schema.number().default(3923),
+  latexCommand: Schema.string().default(
+    'latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error -quiet',
+  ),
+  maxCompileTimeoutSec: Schema.number().default(240),
+})
+
+async function readJson(file: string): Promise<Record<string, unknown>> {
+  try {
+    return JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>
+  } catch {
+    return {}
+  }
+}
+
+interface TurnEndLike {
+  type?: string
+  data?: {
+    reason?: {
+      kind?: string
+      error?: { message?: string }
+      blockedReason?: string
+    }
+  }
+}
+
+/** 会话最后一轮是否以错误结束；是则返回错误信息。 */
+function lastTurnError(events: readonly unknown[]): string | null {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const ev = events[i] as TurnEndLike
+    if (ev.type !== 'turn/end') continue
+    const reason = ev.data?.reason
+    if (reason?.kind === 'error') {
+      return reason.error?.message || reason.blockedReason || '模型请求失败'
+    }
+    return null
+  }
+  return null
+}
+
+export function apply(ctx: Context, config: Config) {
+  const logger = ctx.logger(name)
+
+  // 1) 系统提示词：告诉 agent 论文修订的标准流程与硬性规则
+  ctx.systemPrompt.section({
+    name: 'paperlab-workflow',
+    order: 150,
+    text: SYSTEM_PROMPT_SECTION,
+  })
+
+  // 2) 工具：读状态 / 应用编辑 / 编译检查 / 提交修订
+  registerTools(ctx, config)
+
+  // 3) HTTP 触发端点：工作台把「批注 → 修订」请求发给这里
+  const running = new Set<string>()
+
+  const server = startTriggerServer({
+    port: config.triggerPort,
+    onLog: (level, message) => {
+      logger[level](message)
+    },
+    onRevise: async (req) => {
+      const projectDir = await backend.validateProjectDir(req.projectDir)
+      if (running.has(projectDir)) {
+        return { accepted: false, message: '该项目已有一轮修订正在进行' }
+      }
+
+      const sessionId = SessionId(`paperlab-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`)
+      const dot = path.join(projectDir, '.paperlab')
+      await mkdir(dot, { recursive: true })
+
+      // 记录修订基线，提交工具据此计算 changedFiles 与 diff
+      const baseCommit = await backend.currentHead(projectDir)
+      const requestFile = path.join(dot, 'revision-request.json')
+      const existing = await readJson(requestFile)
+      await writeFile(
+        requestFile,
+        JSON.stringify(
+          { ...existing, projectDir, instruction: req.instruction, baseCommit },
+          null,
+          2,
+        ),
+        'utf8',
+      )
+
+      const selection = ctx.agentDefaultModel.currentSelection()
+      const handle = await ctx.agents.create({
+        sessionId,
+        meta: { cwd: projectDir },
+        agentOptions: {
+          provider: selection.provider,
+          model: selection.model,
+        },
+      })
+
+      running.add(projectDir)
+      handle.agent.followup(
+        createUserMessage({
+          content: [
+            { type: 'text', text: buildRevisionPrompt(projectDir, req.instruction) },
+          ],
+          source: { kind: 'user' },
+        }),
+      )
+      logger.info(`修订开始：${projectDir}（session ${sessionId}）`)
+
+      void (async () => {
+        const resultFile = path.join(dot, 'revision-result.json')
+        try {
+          await handle.agent.whenIdle()
+
+          // agent 未调用 paperlab_finish_revision 时自动收尾
+          try {
+            await access(resultFile)
+          } catch {
+            const turnError = lastTurnError(handle.agent.session.events)
+            const head = await backend.currentHead(projectDir)
+            await writeFile(
+              resultFile,
+              JSON.stringify(
+                turnError
+                  ? {
+                      revisionId: '',
+                      summary: '',
+                      error: turnError,
+                      resolvedAnnotationIds: [],
+                      changedFiles: [],
+                      baseCommit,
+                      headCommit: baseCommit,
+                      finishedAt: new Date().toISOString(),
+                      note: 'turn-error',
+                    }
+                  : {
+                      revisionId: head,
+                      summary: 'AI 修订完成（agent 未显式调用提交工具，已自动收尾）',
+                      resolvedAnnotationIds: [],
+                      changedFiles: [],
+                      baseCommit,
+                      headCommit: head,
+                      finishedAt: new Date().toISOString(),
+                      note: 'auto-finish',
+                    },
+                null,
+                2,
+              ),
+              'utf8',
+            )
+          }
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err)
+          logger.error(`修订失败：${message}`)
+          await writeFile(
+            resultFile,
+            JSON.stringify(
+              {
+                revisionId: '',
+                summary: '',
+                error: message,
+                resolvedAnnotationIds: [],
+                changedFiles: [],
+                baseCommit,
+                headCommit: baseCommit,
+                finishedAt: new Date().toISOString(),
+              },
+              null,
+              2,
+            ),
+            'utf8',
+          )
+        } finally {
+          running.delete(projectDir)
+          await handle.dispose().catch(() => undefined)
+          logger.info(`修订会话结束：${sessionId}`)
+        }
+      })()
+
+      return {
+        accepted: true,
+        sessionId,
+        message: `已受理，DeepSeek agent 开始修订（session ${sessionId}）`,
+      }
+    },
+  })
+
+  ctx.effect(() => () => {
+    server.close()
+  })
+}

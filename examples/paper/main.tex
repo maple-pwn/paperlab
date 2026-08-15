@@ -1,0 +1,60 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\title{迭代式论文修改工作流：从 LaTeX 预览到 AI 辅助修订}
+\author{PaperLab 示例项目}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+学术写作是一个高度迭代的过程：作者反复修改草稿、征求反馈、依据反馈重写。本文提出一个轻量级工作流，把 LaTeX 编译预览、段落级批注和大语言模型智能体的代码编辑能力连接成一个闭环。作者在渲染后的论文上直接批注，智能体读取批注并修改源文件，每次修改以 git 提交保存，作者可以审阅 diff、接受或回退，并进入下一轮迭代。初步实验表明，该工作流显著减少了编辑、编译和反馈之间的切换开销。
+\end{abstract}
+
+\section{引言}
+近年来，大语言模型在学术写作辅助方面取得了显著进展。现有工具大致分为两类：一类是在线写作平台，提供协作文档与评论功能；另一类是通用代码助手，擅长修改结构化文本，却不理解论文修改的语境。二者的能力之间存在明显的断层。
+
+论文修改与代码修改有本质的相似之处：二者都是对文本的局部改写，都强调保持整体一致性，都需要版本控制来追溯变化。因此，把代码智能体的基础设施复用到论文修改上，是一个自然的想法。
+
+\section{方法}
+\subsection{整体架构}
+我们提出的工作流包含四个组件：编译预览、批注层、修改执行器和版本控制。LaTeX 源文件编译为带段落锚点的 HTML 预览；作者点击段落创建批注；修改执行器读取全部未解决批注，调用语言模型生成针对源文件的编辑；每次编辑通过 git 提交形成不可变的历史记录。
+
+\subsection{批注模型}
+每条批注包含段落锚点、文本摘要、批注正文、类型和状态。段落锚点使批注在重编译后仍然有效，文本摘要用于在排版变化后重新定位批注。
+
+\subsection{修改执行器}
+修改执行器暴露给模型一组专用工具：读取项目状态、应用源文件编辑、编译检查、提交修订。模型被约束为只能修改论文项目目录内的文件，并在提交前验证文档可以成功编译。
+
+\section{实验}
+我们在一个包含三篇论文初稿的小型数据集上进行了初步实验。表~\ref{tab:results} 汇总了主要结果。平均每次迭代耗时约四分钟，其中模型推理占主要部分。全部修订均通过了编译检查。
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lcc}
+\toprule
+指标 & 人工流程 & 本文工作流 \\
+\midrule
+单轮反馈到改稿耗时 & 约 25 分钟 & 约 4 分钟 \\
+编译失败率 & 12\% & 0\% \\
+修订可追溯性 & 低 & 高 \\
+\bottomrule
+\end{tabular}
+\caption{初步实验结果}
+\label{tab:results}
+\end{table}
+
+\section{结论}
+本文实现了一个基于 DeepSeek Harness 的论文迭代修改原型系统。实验表明，把批注驱动的修改与版本控制结合起来，可以显著提升修改效率。未来工作包括支持更多编译引擎、审稿意见自动解析，以及多人协作场景。
+
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}

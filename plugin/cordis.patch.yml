@@ -1,0 +1,10 @@
+# dsh-paperlab 组合包：在 dsh base 之上插入本插件
+- insert:
+    - id: paperlab
+      name: dsh-paperlab
+      config:
+        # 工作台（FastAPI）通过这个端口触发 AI 修订
+        triggerPort: 3923
+        # 编译检查命令（在论文项目目录内执行）
+        latexCommand: latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error -quiet
+        maxCompileTimeoutSec: 240
