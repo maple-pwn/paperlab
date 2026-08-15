@@ -2,6 +2,7 @@
   "name": "dsh-paperlab",
   "version": "0.1.0",
   "description": "DeepSeek Harness plugin for PaperLab: annotate LaTeX papers in a web workbench and let the agent revise the sources.",
+  "license": "MIT",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
