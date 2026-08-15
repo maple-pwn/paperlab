@@ -1,3 +1,0 @@
-agent-default-model:
-  provider: deepseek-official
-  model: deepseek-v4-flash

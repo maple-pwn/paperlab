@@ -18,6 +18,7 @@ web/public/standard_fonts/
 .data-local/
 .data/
 .paperlab-data/
+.dsh/
 *.log
 
 # 密钥（模板见 .env.example）
