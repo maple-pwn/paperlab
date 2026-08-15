@@ -185,6 +185,7 @@ def project_info(pid: str) -> dict[str, Any]:
     return {
         "id": pid,
         "name": meta.get("name", pid),
+        "dir": str(project),
         "createdAt": meta.get("createdAt", ""),
         "mainTex": main_tex,
         "files": source_files(project),

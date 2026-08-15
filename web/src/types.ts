@@ -1,6 +1,7 @@
 export interface ProjectInfo {
   id: string
   name: string
+  dir?: string
   createdAt: string
   mainTex: string
   files: string[]

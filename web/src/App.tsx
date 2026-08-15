@@ -194,6 +194,16 @@ export default function App() {
     }
   }
 
+  const copyProjectDir = async () => {
+    if (!project?.dir) return
+    try {
+      await navigator.clipboard.writeText(project.dir)
+      notify('ok', `已复制项目目录：${project.dir}`)
+    } catch {
+      notify('error', `项目目录：${project.dir}`)
+    }
+  }
+
   const saveAnnotation = async () => {
     if (!pid || !selected || !draftComment.trim()) return
     try {
@@ -302,6 +312,9 @@ export default function App() {
               <button className="ghost-btn" onClick={() => fileInputRef.current?.click()}>
                 导入论文(zip)
               </button>
+              <button className="ghost-btn" onClick={() => void copyProjectDir()}>
+                复制项目目录
+              </button>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -344,6 +357,10 @@ export default function App() {
                 {project?.lastCompiled
                   ? '预览加载中…'
                   : '还没有可用的预览。点击右上角「编译预览」生成论文 HTML。'}
+              </p>
+              <p className="empty-path">
+                也可以不用 zip：点「复制项目目录」，把你的 .tex/.bib 文件直接拷进该项目目录。
+                {project?.dir && <code>{project.dir}</code>}
               </p>
               {project?.lastCompiled && (
                 <button className="primary-btn" onClick={() => void compile()}>
