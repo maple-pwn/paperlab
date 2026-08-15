@@ -1,6 +1,6 @@
 /** dsh-paperlab：DeepSeek Harness 论文迭代修改插件。 */
 import { randomUUID } from 'node:crypto'
-import { access, appendFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { access, appendFile, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
@@ -156,18 +156,52 @@ function toTraceEntry(event: unknown, callNames: Map<string, string>): Record<st
 /** 扫描 dsh 自带与用户目录里的 agent presets（编排模式）。 */
 async function listPresetDirectories(): Promise<{ id: string; name: string; description: string }[]> {
   const roots: string[] = []
-  const argv1 = process.argv[1] ?? ''
-  const parts = argv1.split(path.sep)
-  const nmIndex = parts.lastIndexOf('node_modules')
-  if (nmIndex >= 0) {
-    roots.push(
-      path.join(
-        parts.slice(0, nmIndex + 1).join(path.sep),
-        '@deepseek-ai', 'dsh', 'config', 'agent-presets',
-      ),
-    )
+
+  const addRoot = async (candidate: string) => {
+    if (!candidate || roots.includes(candidate)) return
+    try {
+      await access(candidate)
+      roots.push(candidate)
+    } catch {
+      /* 不存在则跳过 */
+    }
   }
-  roots.push(path.join(process.env.DSH_HOME ?? path.join(homedir(), '.dsh'), '.agent-presets'))
+
+  // 1) 从 dsh 进程入口反推安装目录（兼容符号链接启动）
+  try {
+    const entry = await realpath(process.argv[1] ?? '')
+    let dir = path.dirname(entry)
+    for (let i = 0; i < 10; i++) {
+      await addRoot(path.join(dir, 'node_modules', '@deepseek-ai', 'dsh', 'config', 'agent-presets'))
+      const parent = path.dirname(dir)
+      if (parent === dir) break
+      dir = parent
+    }
+  } catch {
+    /* argv[1] 不可读 */
+  }
+
+  // 2) npx 缓存安装形态
+  const npxRoot = path.join(homedir(), '.npm', '_npx')
+  try {
+    for (const entry of await readdir(npxRoot)) {
+      await addRoot(
+        path.join(npxRoot, entry, 'node_modules', '@deepseek-ai', 'dsh', 'config', 'agent-presets'),
+      )
+    }
+  } catch {
+    /* 无 npx 缓存 */
+  }
+
+  // 3) 显式指定（冒号分隔）
+  for (const custom of (process.env.PAPERLAB_PRESET_ROOTS ?? '').split(path.delimiter)) {
+    await addRoot(custom)
+  }
+
+  // 4) 用户预设目录（$DSH_HOME/.agent-presets）
+  await addRoot(
+    path.join(process.env.DSH_HOME ?? path.join(homedir(), '.dsh'), '.agent-presets'),
+  )
 
   const seen = new Set<string>()
   const presets: { id: string; name: string; description: string }[] = []
