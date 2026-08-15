@@ -1,6 +1,7 @@
 /** dsh-paperlab：DeepSeek Harness 论文迭代修改插件。 */
 import { randomUUID } from 'node:crypto'
-import { access, appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { access, appendFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import path from 'node:path'
 
 import type { Context } from '@deepseek-ai/cordis'
@@ -8,7 +9,7 @@ import Schema from '@deepseek-ai/schemastery'
 import { installModelSelection } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent-default-model'
-import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import { createUserMessage, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-tools'
@@ -19,7 +20,7 @@ import { startTriggerServer } from './server.ts'
 import { registerTools } from './tools.ts'
 
 export const name = 'dsh-paperlab'
-export const inject = ['tools', 'systemPrompt', 'agents', 'agentDefaultModel'] as const
+export const inject = ['tools', 'systemPrompt', 'agents', 'agentDefaultModel', 'llm'] as const
 
 export interface Config {
   /** 工作台（FastAPI）触发 AI 修订的 HTTP 端口。 */
@@ -152,6 +153,56 @@ function toTraceEntry(event: unknown, callNames: Map<string, string>): Record<st
   }
 }
 
+/** 扫描 dsh 自带与用户目录里的 agent presets（编排模式）。 */
+async function listPresetDirectories(): Promise<{ id: string; name: string; description: string }[]> {
+  const roots: string[] = []
+  const argv1 = process.argv[1] ?? ''
+  const parts = argv1.split(path.sep)
+  const nmIndex = parts.lastIndexOf('node_modules')
+  if (nmIndex >= 0) {
+    roots.push(
+      path.join(
+        parts.slice(0, nmIndex + 1).join(path.sep),
+        '@deepseek-ai', 'dsh', 'config', 'agent-presets',
+      ),
+    )
+  }
+  roots.push(path.join(process.env.DSH_HOME ?? path.join(homedir(), '.dsh'), '.agent-presets'))
+
+  const seen = new Set<string>()
+  const presets: { id: string; name: string; description: string }[] = []
+  for (const root of roots) {
+    let entries
+    try {
+      entries = await readdir(root, { withFileTypes: true })
+    } catch {
+      continue
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || seen.has(entry.name)) continue
+      seen.add(entry.name)
+      let meta: { name?: string; description?: string } = {}
+      try {
+        const text = await readFile(path.join(root, entry.name, 'preset.yml'), 'utf8')
+        const name = /^name:\s*(.+)$/m.exec(text)
+        const description = /^description:\s*(.+)$/m.exec(text)
+        meta = {
+          name: name?.[1]?.trim(),
+          description: description?.[1]?.trim(),
+        }
+      } catch {
+        /* 没有 preset.yml 就用目录名 */
+      }
+      presets.push({
+        id: entry.name,
+        name: meta.name ?? entry.name,
+        description: meta.description ?? '',
+      })
+    }
+  }
+  return presets.sort((a, b) => a.name.localeCompare(b.name))
+}
+
 export function apply(ctx: Context, config: Config) {
   const logger = ctx.logger(name)
 
@@ -168,11 +219,81 @@ export function apply(ctx: Context, config: Config) {
   // 3) HTTP 触发端点：工作台把「批注 → 修订」请求发给这里
   const running = new Set<string>()
 
+  const getModelSettings = async () => {
+    const current = ctx.agentDefaultModel.currentSelection()
+    const providers = ctx.llm.listProviders().map((p) => ({ id: p.id, name: p.name }))
+    let models: { id: string; name: string }[] = []
+    try {
+      models = (await ctx.llm.listModels(current.provider)).map((m) => ({ id: m.id, name: m.name }))
+    } catch {
+      /* 某些 adapter 不提供目录，允许手填 */
+    }
+    let efforts: { id: string; name: string }[] = []
+    try {
+      const resolved = await ctx.llm.resolveModelInfo(current.provider, current.model)
+      efforts = (resolved.reasoning?.efforts ?? []).map((e) => ({ id: e.id, name: e.name }))
+    } catch {
+      /* 无 reasoning 元数据 */
+    }
+    return {
+      current: {
+        provider: current.provider,
+        model: current.model,
+        reasoningEffort: current.reasoningEffort,
+      },
+      providers,
+      models,
+      efforts,
+    }
+  }
+
+  const setModelSettings = async (body: Record<string, unknown>) => {
+    const current = ctx.agentDefaultModel.currentSelection()
+    const provider = typeof body.provider === 'string' && body.provider ? body.provider : current.provider
+    const model = typeof body.model === 'string' && body.model ? body.model : current.model
+    const effortRaw = body.reasoningEffort
+    const reasoningEffort =
+      typeof effortRaw === 'string' && effortRaw
+        ? ReasoningEffortId(effortRaw)
+        : undefined // 空字符串 = 清空，使用模型默认思考强度
+    const next = { provider, model, reasoningEffort }
+    await ctx.agentDefaultModel.saveSelection(next)
+    return { current: next }
+  }
+
+  const listModels = async (provider: string) => {
+    try {
+      return {
+        models: (await ctx.llm.listModels(provider)).map((m) => ({ id: m.id, name: m.name })),
+      }
+    } catch {
+      return { models: [] }
+    }
+  }
+
+  const listEfforts = async (provider: string, model: string) => {
+    try {
+      const resolved = await ctx.llm.resolveModelInfo(provider, model)
+      return {
+        efforts: (resolved.reasoning?.efforts ?? []).map((e) => ({ id: e.id, name: e.name })),
+      }
+    } catch {
+      return { efforts: [] }
+    }
+  }
+
+  const listPresets = async () => ({ presets: await listPresetDirectories() })
+
   const server = startTriggerServer({
     port: config.triggerPort,
     onLog: (level, message) => {
       logger[level](message)
     },
+    onGetModelSettings: getModelSettings,
+    onSetModelSettings: setModelSettings,
+    onListModels: listModels,
+    onListEfforts: listEfforts,
+    onListPresets: listPresets,
     onRevise: async (req) => {
       const projectDir = await backend.validateProjectDir(req.projectDir)
       if (running.has(projectDir)) {
@@ -200,7 +321,10 @@ export function apply(ctx: Context, config: Config) {
       const selection = ctx.agentDefaultModel.currentSelection()
       const handle = await ctx.agents.create({
         sessionId,
-        meta: { cwd: projectDir },
+        meta: {
+          cwd: projectDir,
+          ...(req.preset ? { agentPreset: req.preset } : {}),
+        },
         agentOptions: {
           provider: selection.provider,
           model: selection.model,

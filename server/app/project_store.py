@@ -211,6 +211,7 @@ def project_info(pid: str) -> dict[str, Any]:
         "revisionRunning": (dot / "revision-request.json").exists()
         and not (dot / "revision-result.json").exists(),
         "annotations": len(load_annotations(project)),
+        "aiPreset": meta.get("aiPreset"),
     }
 
 
@@ -305,6 +306,15 @@ def write_source_file(pid: str, relpath: str, content: str) -> dict[str, Any]:
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(content, encoding="utf-8")
     return {"path": relpath, "bytes": len(content.encode("utf-8"))}
+
+
+def save_ai_preset(pid: str, preset: str | None) -> dict[str, Any]:
+    """保存该项目的 dsh agent preset（编排模式），None 表示用 dsh 默认。"""
+    project = resolve_project(pid)
+    meta = load_meta(project)
+    meta["aiPreset"] = preset or None
+    save_meta(project, meta)
+    return project_info(pid)
 
 
 def upload_archive(pid: str, data: bytes, filename: str) -> dict[str, Any]:

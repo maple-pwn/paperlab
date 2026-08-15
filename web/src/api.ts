@@ -137,4 +137,30 @@ export const api = {
     request<import('./types').RevisionStatus>(`/projects/${pid}/revisions/latest`),
   revisionTrace: (pid: string, after: number) =>
     request<import('./types').TraceData>(`/projects/${pid}/revisions/trace?after=${after}`),
+
+  modelSettings: () =>
+    request<import('./types').ModelSettingsData>('/settings/model'),
+  saveModelSettings: (payload: {
+    provider?: string
+    model?: string
+    reasoningEffort?: string
+  }) =>
+    request<{ current: { provider: string; model: string; reasoningEffort?: string } }>(
+      '/settings/model',
+      { method: 'POST', body: JSON.stringify(payload) },
+    ),
+  listModels: (provider: string) =>
+    request<{ models: import('./types').ModelInfo[] }>(
+      `/settings/models?provider=${encodeURIComponent(provider)}`,
+    ),
+  listEfforts: (provider: string, model: string) =>
+    request<{ efforts: import('./types').EffortInfo[] }>(
+      `/settings/efforts?provider=${encodeURIComponent(provider)}&model=${encodeURIComponent(model)}`,
+    ),
+  listPresets: () => request<import('./types').PresetsData>('/settings/presets'),
+  saveProjectSettings: (pid: string, preset: string | null) =>
+    request<import('./types').ProjectInfo>(`/projects/${pid}/settings`, {
+      method: 'POST',
+      body: JSON.stringify({ preset }),
+    }),
 }

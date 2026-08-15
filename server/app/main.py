@@ -67,6 +67,16 @@ class RevisionRequest(BaseModel):
     instruction: str = Field(default="", max_length=8000)
 
 
+class ModelSettingsSave(BaseModel):
+    provider: str | None = None
+    model: str | None = None
+    reasoningEffort: str | None = None
+
+
+class ProjectSettingsSave(BaseModel):
+    preset: str | None = None
+
+
 # ---------- 健康检查 ----------
 
 @app.get("/api/health")
@@ -76,6 +86,54 @@ def health() -> dict[str, Any]:
         "pluginReachable": dsh_client.plugin_health(),
         "pluginUrl": dsh_client.PLUGIN_URL,
     }
+
+
+# ---------- dsh 模型 / 编排设置（经插件代理读写 dsh 设置） ----------
+
+@app.get("/api/settings/model")
+def model_settings() -> dict[str, Any]:
+    try:
+        return dsh_client.get_model_settings()
+    except dsh_client.PluginUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/settings/model")
+def save_model_settings(req: ModelSettingsSave) -> dict[str, Any]:
+    payload = req.model_dump(exclude_unset=True)
+    try:
+        return dsh_client.save_model_settings(payload)
+    except dsh_client.PluginUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/api/settings/models")
+def list_models(provider: str) -> dict[str, Any]:
+    try:
+        return dsh_client.list_models(provider)
+    except dsh_client.PluginUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/api/settings/efforts")
+def list_efforts(provider: str, model: str) -> dict[str, Any]:
+    try:
+        return dsh_client.list_efforts(provider, model)
+    except dsh_client.PluginUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/api/settings/presets")
+def list_presets() -> dict[str, Any]:
+    try:
+        return dsh_client.list_presets()
+    except dsh_client.PluginUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/projects/{pid}/settings")
+def save_project_settings(pid: str, req: ProjectSettingsSave) -> dict[str, Any]:
+    return ps.save_ai_preset(pid, req.preset)
 
 
 # ---------- 项目 ----------
@@ -262,8 +320,9 @@ def start_revision(pid: str, req: RevisionRequest) -> dict[str, Any]:
 
     checkpoint = ps.snapshot(project, "checkpoint: 修订前快照")
     ps.write_revision_request(project, req.instruction, dsh_client.PLUGIN_URL)
+    preset = ps.load_meta(project).get("aiPreset")
 
-    ok, message = dsh_client.trigger_revision(str(project), req.instruction)
+    ok, message = dsh_client.trigger_revision(str(project), req.instruction, preset)
     if not ok:
         # 回滚请求标记，避免前端一直显示 running
         req_file = project / ".paperlab" / "revision-request.json"

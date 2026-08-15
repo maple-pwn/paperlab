@@ -180,6 +180,15 @@ def test_xetex_engine_detection():
     assert _needs_xetex(project, main_tex) is False
 
 
+def test_project_ai_preset():
+    pid = test_create_and_list_projects()
+    saved = client.post(f"/api/projects/{pid}/settings", json={"preset": "standard"})
+    assert saved.status_code == 200
+    assert saved.json()["aiPreset"] == "standard"
+    cleared = client.post(f"/api/projects/{pid}/settings", json={"preset": None})
+    assert cleared.json()["aiPreset"] is None
+
+
 def test_revision_trace_endpoint():
     from app import project_store as ps
 

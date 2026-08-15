@@ -17,10 +17,47 @@ export interface PdfTextLayer {
   pages: PdfTextPage[]
 }
 
+export interface ProviderInfo {
+  id: string
+  name: string
+}
+
+export interface ModelInfo {
+  id: string
+  name: string
+}
+
+export interface EffortInfo {
+  id: string
+  name: string
+}
+
+export interface ModelSettingsData {
+  current: {
+    provider: string
+    model: string
+    reasoningEffort?: string
+  }
+  providers: ProviderInfo[]
+  models: ModelInfo[]
+  efforts: EffortInfo[]
+}
+
+export interface PresetInfo {
+  id: string
+  name: string
+  description: string
+}
+
+export interface PresetsData {
+  presets: PresetInfo[]
+}
+
 export interface ProjectInfo {
   id: string
   name: string
   dir?: string
+  aiPreset?: string | null
   createdAt: string
   mainTex: string
   files: string[]

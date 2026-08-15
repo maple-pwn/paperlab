@@ -12,6 +12,7 @@ import SourcePane from './components/SourcePane'
 import AnnotationSidebar from './components/AnnotationSidebar'
 import RevisionPanel from './components/RevisionPanel'
 import RevisionTrace from './components/RevisionTrace'
+import ModelSettingsPanel from './components/ModelSettingsPanel'
 import DiffView from './components/DiffView'
 import HistoryModal from './components/HistoryModal'
 import ExportModal from './components/ExportModal'
@@ -483,6 +484,15 @@ export default function App() {
             pluginReachable={pluginReachable}
             onStart={startRevision}
             onShowDiff={() => setDiffOpen(true)}
+          />
+          <ModelSettingsPanel
+            pid={pid}
+            project={project}
+            pluginReachable={pluginReachable}
+            onChanged={async () => {
+              if (pid) await refreshAll(pid)
+            }}
+            onError={(msg) => notify('error', msg)}
           />
           <RevisionTrace pid={pid} running={revisionRunning} />
           <AnnotationSidebar
