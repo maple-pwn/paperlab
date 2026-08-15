@@ -88,6 +88,10 @@ if [ ! -x plugin/node_modules/.bin/tsup ]; then
   log "安装插件依赖…"
   (cd plugin && pnpm install)
 fi
+if [ ! -d node_modules/@deepseek-ai/dsh-agent ]; then
+  log "安装插件运行时依赖…"
+  pnpm install
+fi
 
 log "构建前端与插件（约 2 秒）…"
 if ! (cd web && pnpm run build) >/dev/null 2>&1; then
@@ -102,7 +106,7 @@ log "把 dsh-paperlab 安装进 profile「$DSH_PROFILE」…"
 install_plugin() {
   local tmp
   tmp="$(mktemp)"
-  if "$DSH" plugin --profile "$DSH_PROFILE" add ./plugin >"$tmp" 2>&1; then
+  if "$DSH" plugin --profile "$DSH_PROFILE" add . >"$tmp" 2>&1; then
     rm -f "$tmp"
     return 0
   fi
@@ -110,7 +114,7 @@ install_plugin() {
   tail -8 "$tmp" >&2 || true
   rm -f "$tmp"
   rm -rf "$DSH_HOME/profiles/$DSH_PROFILE/node_modules"
-  if "$DSH" plugin --profile "$DSH_PROFILE" add ./plugin >"$tmp" 2>&1; then
+  if "$DSH" plugin --profile "$DSH_PROFILE" add . >"$tmp" 2>&1; then
     log "修复成功，插件已安装"
     rm -f "$tmp"
     return 0

@@ -8,7 +8,6 @@ venv/
 # Node
 node_modules/
 dist/
-plugin/lib/
 # pdf.js 的 CJK CMap 与标准字体（prebuild 自动复制）
 web/public/cmaps/
 web/public/standard_fonts/

@@ -19,6 +19,7 @@ start:
 install:
 	python3 -m venv .venv
 	$(PIP) install -r server/requirements.txt
+	pnpm install
 	cd web && pnpm install
 	cd plugin && pnpm install
 
@@ -34,11 +35,11 @@ server: web-build
 web-dev:
 	cd web && pnpm run dev
 
-## 编译 dsh-paperlab 插件
+## 编译 dsh-paperlab 插件（输出到仓库根 lib/，供 dsh plugin add 安装）
 plugin-build:
 	cd plugin && pnpm install && pnpm run build
 
-## 把插件安装进 dsh profile（首次会初始化 profile）
+## 把插件安装进 dsh profile（仓库根即 bundle 包）
 plugin-install: plugin-build
 	@command -v $(DSH) >/dev/null 2>&1 || { \
 		echo "✗ 找不到 dsh 命令。两种解决方式："; \
@@ -47,10 +48,10 @@ plugin-install: plugin-build
 		echo "  或手动指定：make plugin-install DSH=/完整路径/dsh"; \
 		exit 1; \
 	}
-	$(DSH) plugin --profile $(DSH_PROFILE) add ./plugin || { \
+	$(DSH) plugin --profile $(DSH_PROFILE) add . || { \
 		echo "首次安装失败，清理 profile 的 node_modules 后重试（pnpm store 漂移）"; \
 		rm -rf "$(DSH_HOME)/profiles/$(DSH_PROFILE)/node_modules"; \
-		$(DSH) plugin --profile $(DSH_PROFILE) add ./plugin; \
+		$(DSH) plugin --profile $(DSH_PROFILE) add .; \
 	}
 
 ## 插件工具逻辑单测（无需模型）

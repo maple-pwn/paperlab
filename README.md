@@ -68,6 +68,23 @@ cp .env.example .env        # 可选：填入 DEEPSEEK_API_KEY（也可稍后在
 
 完整说明见 [docs/快速开始.md](docs/快速开始.md)。
 
+## 📦 安装插件（dsh 用户）
+
+本仓库根目录即一个符合官方规范的 dsh bundle（`dsh.bundle` + `cordis.patch.yml` + 已构建的 `lib/`），任选一种方式安装：
+
+```bash
+# npm（发布后）
+dsh plugin --profile paperlab add dsh-paperlab
+
+# GitHub（构建产物已提交，无需本地构建）
+dsh plugin --profile paperlab add github:<user>/paperlab
+
+# 本地源码（开发用，先 make plugin-build）
+dsh plugin --profile paperlab add .
+```
+
+> ⚠️ 安装插件等于在本机运行第三方代码（拥有你的权限）。请先阅读源码，并在不保存密钥的环境中试用。
+
 ## 🔧 模型与编排
 
 工作台右侧「设置」Tab 可实时切换（无需改代码）：

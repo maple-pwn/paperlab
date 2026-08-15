@@ -58,8 +58,8 @@ PaperLab 是 DeepSeek Harness 的一个**论文修改工作流插件生态**：�
 
 ### 2. 插件化执行器（dsh bundle）
 
-- 按官方规范打包：`package.json` 的 `dsh.bundle.patch` 指向 `cordis.patch.yml`；
-  `dsh plugin --profile paperlab add ./plugin` 安装，`dsh --profile paperlab` 启动。
+- 按官方规范打包：仓库根 `package.json` 的 `dsh.bundle.patch` 指向根目录 `cordis.patch.yml`，构建产物提交在根 `lib/`；
+  `dsh plugin --profile paperlab add .`（或 npm / GitHub 安装）后，`dsh --profile paperlab` 启动。
 - 插件是 Cordis 插件（`name` / `inject` / `apply(ctx, config)`），工具注册随 fiber dispose 自动清理。
 - 模型无关：通过 `agentDefaultModel.currentSelection()` 使用用户在 dsh 中配置的任意 provider/model。
 

@@ -47,6 +47,23 @@ cp .env.example .env        # optional: DEEPSEEK_API_KEY (or configure it later 
 
 Open **http://127.0.0.1:8210** and: create/import a project → compile → select text in the PDF to annotate → "AI Revise" tab → review diff / history → export.
 
+## 📦 Installing the plugin (dsh users)
+
+The repository root is an installable dsh bundle (`dsh.bundle` + `cordis.patch.yml` + prebuilt `lib/`):
+
+```bash
+# npm (once published)
+dsh plugin --profile paperlab add dsh-paperlab
+
+# GitHub (built artifacts are committed, no local build needed)
+dsh plugin --profile paperlab add github:<user>/paperlab
+
+# local checkout (development; run make plugin-build first)
+dsh plugin --profile paperlab add .
+```
+
+> ⚠️ Installing a plugin runs third-party code with your permissions. Review the source first, and try it in an environment without your credentials.
+
 ## 🔧 Model & orchestration
 
 In the workbench's "Settings" tab you can switch provider / model / reasoning effort (synced with dsh settings) and the agent preset used for revisions (auto-discovered from dsh's shipped presets and `$DSH_HOME/.agent-presets`, saved per project).
