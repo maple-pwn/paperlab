@@ -20,21 +20,36 @@ if [ -f "$ROOT/.env" ]; then
 fi
 
 # ---------- 配置（.env 或环境变量可覆盖；不可写的目录自动回退到项目内） ----------
-_DSH_HOME_ENV="${DSH_HOME:-}"
-if [ -n "$_DSH_HOME_ENV" ] \
-  && mkdir -p "$_DSH_HOME_ENV" 2>/dev/null \
-  && touch "$_DSH_HOME_ENV/.paperlab-write-test" 2>/dev/null; then
-  rm -f "$_DSH_HOME_ENV/.paperlab-write-test"
+writable_dir() {
+  local dir="$1"
+  mkdir -p "$dir" 2>/dev/null \
+    && touch "$dir/.paperlab-write-test" 2>/dev/null \
+    && rm -f "$dir/.paperlab-write-test" 2>/dev/null
+}
+
+# DSH_HOME 选择：
+#   1) 显式指定的 DSH_HOME（env/.env）优先；
+#   2) 未指定时默认 ~/.dsh —— 用户通常在 dsh Web UI 里配置过模型凭据；
+#   3) 不可写时回退项目内 .dsh；
+#   4) 若当前选择没有凭据、而 ~/.dsh 已有凭据且可写，自动改用 ~/.dsh。
+_DSH_HOME_ENV="${DSH_HOME:-$HOME/.dsh}"
+if writable_dir "$_DSH_HOME_ENV"; then
   DSH_HOME="$_DSH_HOME_ENV"
 else
-  [ -n "$_DSH_HOME_ENV" ] && warn "DSH_HOME=$_DSH_HOME_ENV 不可写，改用项目内 .dsh"
+  [ -n "${DSH_HOME:-}" ] && warn "DSH_HOME=$_DSH_HOME_ENV 不可写，改用项目内 .dsh"
   DSH_HOME="$ROOT/.dsh"
 fi
+if [ "$DSH_HOME" != "$HOME/.dsh" ] \
+  && [ ! -f "$DSH_HOME/.credentials.yaml" ] \
+  && [ -f "$HOME/.dsh/.credentials.yaml" ] \
+  && writable_dir "$HOME/.dsh"; then
+  warn "检测到 $HOME/.dsh 已保存 dsh 模型凭据，自动改用 $HOME/.dsh"
+  DSH_HOME="$HOME/.dsh"
+fi
+
 _PAPERLAB_HOME_ENV="${PAPERLAB_HOME:-}"
 if [ -n "$_PAPERLAB_HOME_ENV" ] \
-  && mkdir -p "$_PAPERLAB_HOME_ENV" 2>/dev/null \
-  && touch "$_PAPERLAB_HOME_ENV/.paperlab-write-test" 2>/dev/null; then
-  rm -f "$_PAPERLAB_HOME_ENV/.paperlab-write-test"
+  && writable_dir "$_PAPERLAB_HOME_ENV"; then
   PAPERLAB_HOME="$_PAPERLAB_HOME_ENV"
 else
   [ -n "$_PAPERLAB_HOME_ENV" ] && warn "PAPERLAB_HOME=$_PAPERLAB_HOME_ENV 不可写，改用项目内 .paperlab-data"
@@ -167,7 +182,11 @@ cat <<EOF
 
 EOF
 if [ -z "${DEEPSEEK_API_KEY:-}" ]; then
-  warn "未检测到 DEEPSEEK_API_KEY：AI 修改不可用。把 key 写进 .env 一行（DEEPSEEK_API_KEY=sk-xxx）即可，下次启动自动生效。"
+  if [ -f "$DSH_HOME/.credentials.yaml" ]; then
+    log "模型凭据：使用 dsh 已保存的配置（$DSH_HOME/.credentials.yaml），无需环境变量"
+  else
+    warn "未检测到模型凭据：AI 修改不可用。在 dsh Web UI（http://127.0.0.1:3080）的模型页配置，或把 DEEPSEEK_API_KEY 写进 .env"
+  fi
 fi
 if ! command -v latexmk >/dev/null 2>&1 && ! command -v pdflatex >/dev/null 2>&1; then
   warn "未检测到 LaTeX 编译器：预览将降级为纯文本。安装 tectonic/pandoc 后点「编译预览」即可。"
