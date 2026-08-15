@@ -50,15 +50,14 @@ PaperLab 由三部分组成，**AI 执行引擎完全运行在 DeepSeek Harness 
 LaTeX 可选（无则预览降级为文本抽取）。
 
 ```bash
-git clone <你的仓库地址>
+git clone https://github.com/maple-pwn/paperlab.git
 cd paperlab
-cp .env.example .env        # 可选：填入 DEEPSEEK_API_KEY（也可稍后在 dsh Web UI 配置）
 ./start.sh                  # 或 make start
 ```
 
 `start.sh` 会自动：装缺失依赖 → 构建前端与插件 → 把 `dsh-paperlab` 安装进 dsh profile → 启动 DeepSeek Harness → 启动工作台。
 
-浏览器打开 **http://127.0.0.1:8210**：
+浏览器打开 **http://127.0.0.1:8210**。模型凭据无需配置到 PaperLab：在 **dsh Web UI（http://127.0.0.1:3080）的「模型」页**填入即可，PaperLab 不接触任何 API key。
 
 1. 新建示例项目，或「导入论文(zip)」/「复制项目目录」直接把文件拷进项目
 2. 点「编译」生成 PDF
@@ -77,7 +76,7 @@ cp .env.example .env        # 可选：填入 DEEPSEEK_API_KEY（也可稍后在
 dsh plugin --profile paperlab add dsh-paperlab
 
 # GitHub（构建产物已提交，无需本地构建）
-dsh plugin --profile paperlab add github:<user>/paperlab
+dsh plugin --profile paperlab add github:maple-pwn/paperlab
 
 # 本地源码（开发用，先 make plugin-build）
 dsh plugin --profile paperlab add .

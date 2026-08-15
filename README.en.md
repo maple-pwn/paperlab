@@ -39,7 +39,7 @@ The AI loop runs entirely inside DeepSeek Harness: PaperLab never calls model AP
 Prerequisites: Node.js ≥ 20, pnpm ≥ 10, Python ≥ 3.11, git, DeepSeek Harness (`dsh`). LaTeX is optional.
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/maple-pwn/paperlab.git
 cd paperlab
 cp .env.example .env        # optional: DEEPSEEK_API_KEY (or configure it later in the dsh Web UI)
 ./start.sh                  # or make start
@@ -56,7 +56,7 @@ The repository root is an installable dsh bundle (`dsh.bundle` + `cordis.patch.y
 dsh plugin --profile paperlab add dsh-paperlab
 
 # GitHub (built artifacts are committed, no local build needed)
-dsh plugin --profile paperlab add github:<user>/paperlab
+dsh plugin --profile paperlab add github:maple-pwn/paperlab
 
 # local checkout (development; run make plugin-build first)
 dsh plugin --profile paperlab add .
