@@ -5,6 +5,7 @@ interface Props {
   running: boolean
   latestResult: RevisionResult | null
   pluginReachable: boolean
+  showTitle?: boolean
   onStart: (instruction: string) => Promise<void>
   onShowDiff: () => void
 }
@@ -13,6 +14,7 @@ export default function RevisionPanel({
   running,
   latestResult,
   pluginReachable,
+  showTitle = true,
   onStart,
   onShowDiff,
 }: Props) {
@@ -31,10 +33,12 @@ export default function RevisionPanel({
 
   return (
     <div className="sidebar">
-      <div className="sidebar-head">
-        <h3>AI 修订</h3>
-        {!pluginReachable && <span className="offline-tag">dsh 未连接</span>}
-      </div>
+      {showTitle && (
+        <div className="sidebar-head">
+          <h3>AI 修订</h3>
+          {!pluginReachable && <span className="offline-tag">dsh 未连接</span>}
+        </div>
+      )}
       <div className="revision-panel">
         <p className="panel-hint">
           AI 会读取所有<b>未解决批注</b>，修改论文源文件，编译验证后提交为新的 git 修订。

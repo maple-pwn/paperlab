@@ -57,6 +57,7 @@ export default function App() {
   const [sourceOpen, setSourceOpen] = useState(true)
   const [sourceWidth, setSourceWidth] = useState(340)
   const [sideWidth, setSideWidth] = useState(360)
+  const [sideTab, setSideTab] = useState<'annotations' | 'revision' | 'settings'>('annotations')
   const [toast, setToast] = useState<Toast | null>(null)
 
   const toastTimer = useRef<number | null>(null)
@@ -478,30 +479,68 @@ export default function App() {
           onDoubleClick={() => setSideWidth(360)}
         />
         <aside className="side-col" style={{ width: sideWidth }}>
-          <RevisionPanel
-            running={revisionRunning}
-            latestResult={revisionStatus?.result ?? revisions?.latestResult ?? null}
-            pluginReachable={pluginReachable}
-            onStart={startRevision}
-            onShowDiff={() => setDiffOpen(true)}
-          />
-          <ModelSettingsPanel
-            pid={pid}
-            project={project}
-            pluginReachable={pluginReachable}
-            onChanged={async () => {
-              if (pid) await refreshAll(pid)
-            }}
-            onError={(msg) => notify('error', msg)}
-          />
-          <RevisionTrace pid={pid} running={revisionRunning} />
-          <AnnotationSidebar
-            annotations={annotations}
-            onResolve={(ann) => void patchAnnotation(ann, { status: 'resolved' })}
-            onReopen={(ann) => void patchAnnotation(ann, { status: 'open' })}
-            onDelete={(ann) => void deleteAnnotation(ann)}
-            onJump={jumpToAnnotation}
-          />
+          <div className="side-tabs">
+            <button
+              className={`side-tab ${sideTab === 'annotations' ? 'active' : ''}`}
+              onClick={() => setSideTab('annotations')}
+            >
+              批注
+              <span className="tab-badge">
+                {annotations.filter((a) => a.status === 'open').length}
+              </span>
+            </button>
+            <button
+              className={`side-tab ${sideTab === 'revision' ? 'active' : ''}`}
+              onClick={() => setSideTab('revision')}
+            >
+              AI 修订
+              {revisionRunning && <span className="spinner tab-spinner" />}
+            </button>
+            <button
+              className={`side-tab ${sideTab === 'settings' ? 'active' : ''}`}
+              onClick={() => setSideTab('settings')}
+            >
+              设置
+            </button>
+          </div>
+
+          <div className="side-tab-body">
+            {sideTab === 'annotations' && (
+              <AnnotationSidebar
+                annotations={annotations}
+                showTitle={false}
+                onResolve={(ann) => void patchAnnotation(ann, { status: 'resolved' })}
+                onReopen={(ann) => void patchAnnotation(ann, { status: 'open' })}
+                onDelete={(ann) => void deleteAnnotation(ann)}
+                onJump={jumpToAnnotation}
+              />
+            )}
+            {sideTab === 'revision' && (
+              <>
+                <RevisionPanel
+                  running={revisionRunning}
+                  latestResult={revisionStatus?.result ?? revisions?.latestResult ?? null}
+                  pluginReachable={pluginReachable}
+                  showTitle={false}
+                  onStart={startRevision}
+                  onShowDiff={() => setDiffOpen(true)}
+                />
+                <RevisionTrace pid={pid} running={revisionRunning} />
+              </>
+            )}
+            {sideTab === 'settings' && (
+              <ModelSettingsPanel
+                pid={pid}
+                project={project}
+                pluginReachable={pluginReachable}
+                defaultOpen
+                onChanged={async () => {
+                  if (pid) await refreshAll(pid)
+                }}
+                onError={(msg) => notify('error', msg)}
+              />
+            )}
+          </div>
         </aside>
       </main>
 

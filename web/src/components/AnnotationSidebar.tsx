@@ -8,6 +8,7 @@ const KIND_LABEL: Record<string, string> = {
 
 interface Props {
   annotations: Annotation[]
+  showTitle?: boolean
   onResolve: (ann: Annotation) => void
   onReopen: (ann: Annotation) => void
   onDelete: (ann: Annotation) => void
@@ -16,6 +17,7 @@ interface Props {
 
 export default function AnnotationSidebar({
   annotations,
+  showTitle = true,
   onResolve,
   onReopen,
   onDelete,
@@ -49,10 +51,12 @@ export default function AnnotationSidebar({
 
   return (
     <div className="sidebar">
-      <div className="sidebar-head">
-        <h3>批注</h3>
-        <span className="count-badge">{open.length}</span>
-      </div>
+      {showTitle && (
+        <div className="sidebar-head">
+          <h3>批注</h3>
+          <span className="count-badge">{open.length}</span>
+        </div>
+      )}
       <div className="ann-list">
         {annotations.length === 0 && (
           <p className="empty-hint">点击左侧论文中的任意段落，即可创建批注。</p>

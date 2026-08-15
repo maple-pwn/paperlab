@@ -220,6 +220,26 @@ button { font-family: inherit; cursor: pointer; }
   flex: 0 0 auto; border-left: 1px solid var(--border); background: var(--panel);
   display: flex; flex-direction: column; min-height: 0; overflow: hidden;
 }
+.side-tabs {
+  display: flex; border-bottom: 1px solid var(--border); flex: 0 0 auto;
+}
+.side-tab {
+  flex: 1 1 0; border: none; background: transparent; padding: 10px 6px 8px;
+  font-size: 13px; color: var(--muted); border-bottom: 2px solid transparent;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.side-tab:hover { color: var(--text); background: #f8f9fa; }
+.side-tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.tab-badge {
+  min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--warn);
+  color: #fff; font-size: 11px; line-height: 16px; text-align: center;
+}
+.tab-spinner { width: 12px; height: 12px; border-width: 2px; }
+.side-tab-body {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+}
+.side-tab-body > .sidebar { flex: 1 1 auto; min-height: 0; }
+.side-tab-body > .sidebar .ann-list { flex: 1 1 auto; }
 .sidebar { display: flex; flex-direction: column; min-height: 0; }
 .sidebar:first-child { border-bottom: 1px solid var(--border); flex: 0 0 auto; }
 .side-col > .sidebar:last-child { flex: 1 1 auto; min-height: 0; }

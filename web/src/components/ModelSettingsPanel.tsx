@@ -6,6 +6,7 @@ interface Props {
   pid: string | null
   project: ProjectInfo | null
   pluginReachable: boolean
+  defaultOpen?: boolean
   onChanged: () => Promise<void>
   onError: (message: string) => void
 }
@@ -14,10 +15,11 @@ export default function ModelSettingsPanel({
   pid,
   project,
   pluginReachable,
+  defaultOpen = false,
   onChanged,
   onError,
 }: Props) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const [providers, setProviders] = useState<ProviderInfo[]>([])
   const [models, setModels] = useState<ModelInfo[]>([])
   const [efforts, setEfforts] = useState<EffortInfo[]>([])
