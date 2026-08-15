@@ -249,6 +249,17 @@ def revision_detail(pid: str, rev: str) -> dict[str, Any]:
     return {"commit": rev, "diff": ps.git_show(project, rev)}
 
 
+@app.post("/api/projects/{pid}/revisions/{rev}/revert")
+def revert_revision(pid: str, rev: str) -> dict[str, Any]:
+    """回滚某个提交：git revert，保留全部历史。"""
+    project = ps.resolve_project(pid)
+    try:
+        head = ps.git_revert(project, rev)
+    except ps.ConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"ok": True, "head": head, "message": "已回滚该提交，生成新的反向提交"}
+
+
 # ---------- 静态资源（构建后的 React 应用） ----------
 
 _DIST = Path(__file__).resolve().parents[2] / "web" / "dist"

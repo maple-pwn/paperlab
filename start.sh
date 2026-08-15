@@ -78,10 +78,8 @@ if [ ! -x .venv/bin/python ]; then
   log "初始化 Python 环境…"
   python3 -m venv .venv
 fi
-if [ ! -x .venv/bin/uvicorn ]; then
-  log "安装后端依赖…"
-  .venv/bin/pip install -q -r server/requirements.txt
-fi
+# 每次启动都同步一次 requirements（幂等、秒级），新增依赖能自动生效
+.venv/bin/pip install -q -r server/requirements.txt
 if [ ! -d web/node_modules/vite ]; then
   log "安装前端依赖…"
   (cd web && pnpm install)

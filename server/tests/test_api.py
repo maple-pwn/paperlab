@@ -125,3 +125,22 @@ def test_upload_zip():
     assert "sections/intro.tex" in info["files"]
     content = client.get(f"/api/projects/{pid}/files/sections/intro.tex").json()
     assert "imported" in content["content"]
+
+
+def test_xetex_engine_detection():
+    from app import project_store as ps
+    from app.compile_service import _needs_xetex
+
+    pid = test_create_and_list_projects()
+    project = ps.resolve_project(pid)
+    main_tex = "main.tex"
+
+    assert _needs_xetex(project, main_tex) is False
+
+    (project / "journal.cls").write_text(
+        "\\LoadClass{ctexart}\n\\RequirePackage{xeCJK}\n", encoding="utf-8"
+    )
+    assert _needs_xetex(project, main_tex) is True
+
+    (project / "journal.cls").unlink()
+    assert _needs_xetex(project, main_tex) is False

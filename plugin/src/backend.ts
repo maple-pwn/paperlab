@@ -239,14 +239,65 @@ function splitCommand(command: string): string[] {
   return parts
 }
 
-export async function compileCheck(
-  inputDir: string,
-  command: string,
+const XETEX_MARKERS = ['xeCJK', 'fontspec', '\\XeTeX', '\\setCJKmainfont']
+
+async function fileExists(file: string): Promise<boolean> {
+  try {
+    await fs.access(file)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function needsXetex(projectDir: string): Promise<boolean> {
+  let entries: string[] = []
+  try {
+    entries = await fs.readdir(projectDir)
+  } catch {
+    return false
+  }
+  for (const name of entries.slice(0, 40)) {
+    const ext = path.extname(name).toLowerCase()
+    if (ext !== '.tex' && ext !== '.cls' && ext !== '.sty') continue
+    try {
+      const head = (await fs.readFile(path.join(projectDir, name), 'utf8')).slice(0, 100_000)
+      if (XETEX_MARKERS.some((marker) => head.includes(marker))) return true
+    } catch {
+      /* ignore unreadable */
+    }
+  }
+  return false
+}
+
+/** 尊重 latexmkrc 的引擎配置；没有 rc 且检测到 xeCJK/fontspec 时改用 -xelatex。 */
+function adjustEngine(parts: string[], xetex: boolean, hasLatexmkrc: boolean): string[] {
+  if (hasLatexmkrc) return parts.filter((p) => p !== '-pdf')
+  if (xetex) return parts.map((p) => (p === '-pdf' ? '-xelatex' : p))
+  return parts
+}
+
+function logDigest(log: string): string {
+  const lines = log.split('\n')
+  const errors = lines.filter(
+    (l) => l.startsWith('!') || l.includes('Error') || l.includes('Fatal') || l.includes('Emergency'),
+  )
+  const tail = lines.slice(-20)
+  return errors.length > 0 ? [...errors.slice(-10), '……', ...tail].join('\n') : tail.join('\n')
+}
+
+function toolLabel(parts: string[]): string {
+  if (parts.includes('-xelatex')) return 'latexmk-xelatex'
+  if (parts.includes('-pdf')) return 'latexmk-pdf'
+  return parts[0] ?? 'none'
+}
+
+async function runCompile(
+  parts: string[],
+  projectDir: string,
   timeoutSec: number,
   signal?: AbortSignal,
 ): Promise<CompileResult> {
-  const projectDir = await validateProjectDir(inputDir)
-  const parts = splitCommand(command)
   if (parts.length === 0) return { ok: false, tool: 'none', logTail: '未配置编译命令' }
   try {
     await execFileAsync(parts[0], parts.slice(1), {
@@ -255,13 +306,37 @@ export async function compileCheck(
       maxBuffer: 10 * 1024 * 1024,
       signal,
     })
-    return { ok: true, tool: parts[0], logTail: '编译检查通过' }
+    return { ok: true, tool: toolLabel(parts), logTail: '编译检查通过' }
   } catch (err) {
     const e = err as NodeJS.ErrnoException & { stdout?: string; stderr?: string }
     const log = `${e.stdout ?? ''}\n${e.stderr ?? ''}`.trim()
-    const tail = log.split('\n').slice(-40).join('\n') || e.message
-    return { ok: false, tool: parts[0], logTail: tail }
+    return { ok: false, tool: toolLabel(parts), logTail: logDigest(log || e.message) }
   }
+}
+
+export async function compileCheck(
+  inputDir: string,
+  command: string,
+  timeoutSec: number,
+  signal?: AbortSignal,
+): Promise<CompileResult> {
+  const projectDir = await validateProjectDir(inputDir)
+  const xetex = await needsXetex(projectDir)
+  const hasLatexmkrc =
+    (await fileExists(path.join(projectDir, 'latexmkrc'))) ||
+    (await fileExists(path.join(projectDir, '.latexmkrc')))
+
+  const primary = adjustEngine(splitCommand(command), xetex, hasLatexmkrc)
+  const first = await runCompile(primary, projectDir, timeoutSec, signal)
+  if (first.ok) return first
+
+  // 兜底：配置命令失败且需要 XeLaTeX 时，显式换 -xelatex 再试一次
+  if (xetex && !hasLatexmkrc && !primary.includes('-xelatex')) {
+    const fallback = splitCommand(command).map((p) => (p === '-pdf' ? '-xelatex' : p))
+    const second = await runCompile(fallback, projectDir, timeoutSec, signal)
+    if (second.ok) return second
+  }
+  return first
 }
 
 async function git(projectDir: string, args: string[]): Promise<{ stdout: string; code: number }> {

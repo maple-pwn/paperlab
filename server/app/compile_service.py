@@ -58,19 +58,76 @@ def _run(cmd: list[str], cwd: Path, timeout: int = COMPILE_TIMEOUT) -> tuple[boo
     return proc.returncode == 0, log.strip()
 
 
-def _tail(log: str, lines: int = 60) -> str:
-    return "\n".join(log.splitlines()[-lines:])
+def _log_digest(log: str, tail_lines: int = 20, err_lines: int = 12) -> str:
+    """优先暴露真实错误行（! / Error / Fatal），再附日志尾部。"""
+    lines = log.splitlines()
+    errors = [
+        line for line in lines
+        if line.startswith("!") or "Error" in line or "Fatal" in line or "Emergency" in line
+    ]
+    tail = lines[-tail_lines:]
+    if errors:
+        return "\n".join(errors[-err_lines:] + ["……"] + tail)
+    return "\n".join(tail)
+
+
+_XETEX_MARKERS = ("xeCJK", "fontspec", "\\XeTeX", "\\setCJKmainfont", "\\setCJKsansfont")
+
+
+def _needs_xetex(project: Path, main_tex: str) -> bool:
+    """启发式判断论文是否需要 XeLaTeX/LuaLaTeX（ctex+xeCJK 等场景）。"""
+    candidates: list[Path] = [project / main_tex]
+    for suffix in (".cls", ".sty"):
+        candidates.extend(sorted(project.glob(f"*{suffix}")))
+    for path in candidates:
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")[:100_000]
+        except OSError:
+            continue
+        if any(marker in text for marker in _XETEX_MARKERS):
+            return True
+    return False
 
 
 def _compile_pdf(project: Path, main_tex: str) -> tuple[bool, str, str]:
-    """返回 (ok, log, tool)。"""
+    """返回 (ok, log, tool)。
+
+    引擎选择：
+    - 项目里有 latexmkrc/.latexmkrc → 尊重其配置（不传 -pdf 覆盖）；
+    - 检测到 xeCJK/fontspec 等 → 使用 -xelatex；
+    - 否则默认 -pdf。
+    """
+    needs_xetex = _needs_xetex(project, main_tex)
+    has_latexmkrc = (project / "latexmkrc").exists() or (project / ".latexmkrc").exists()
+
     if shutil.which("latexmk"):
-        ok, log = _run(
-            ["latexmk", "-pdf", "-interaction=nonstopmode", "-halt-on-error",
-             "-file-line-error", "-quiet", main_tex],
+        args = ["latexmk", "-interaction=nonstopmode", "-halt-on-error",
+                "-file-line-error", "-quiet"]
+        tool = "latexmk"
+        if has_latexmkrc:
+            tool += "+latexmkrc"
+        elif needs_xetex:
+            args.append("-xelatex")
+            tool += "-xelatex"
+        else:
+            args.append("-pdf")
+            tool += "-pdf"
+        args.append(main_tex)
+        ok, log = _run(args, project)
+        return ok, log, tool
+
+    if needs_xetex and shutil.which("xelatex"):
+        ok1, log1 = _run(
+            ["xelatex", "-interaction=nonstopmode", "-halt-on-error",
+             "-file-line-error", main_tex],
             project,
         )
-        return ok, log, "latexmk"
+        ok2, log2 = _run(
+            ["xelatex", "-interaction=nonstopmode", "-halt-on-error", main_tex],
+            project,
+        ) if ok1 else (False, "")
+        return ok1 and ok2, log1 + "\n" + log2, "xelatex"
+
     if shutil.which("pdflatex"):
         ok1, log1 = _run(
             ["pdflatex", "-interaction=nonstopmode", "-halt-on-error",
@@ -86,7 +143,7 @@ def _compile_pdf(project: Path, main_tex: str) -> tuple[bool, str, str]:
     if shutil.which("tectonic"):
         ok, log = _run(["tectonic", "-X", "compile", main_tex], project)
         return ok, log, "tectonic"
-    return False, "未找到 LaTeX 编译器（latexmk / pdflatex / tectonic），请安装 TeX Live 或 tectonic。", "none"
+    return False, "未找到 LaTeX 编译器（latexmk / xelatex / pdflatex / tectonic），请安装 TeX Live 或 tectonic。", "none"
 
 
 def _build_html(project: Path, main_tex: str) -> tuple[str, str]:
@@ -129,6 +186,27 @@ def _build_html(project: Path, main_tex: str) -> tuple[str, str]:
         ok, text = _run(["pdftotext", "-layout", pdf.name, "-"], project)
         if ok:
             return f"<pre>{html.escape(text)}</pre>", "pdftotext"
+
+    # 4.5) pypdf：没有 pdftotext 时按页抽取文本（保底可批注预览）
+    if pdf.exists():
+        try:
+            from pypdf import PdfReader
+        except ImportError:
+            pass
+        else:
+            parts = ['<div class="pdf-fallback">']
+            reader = PdfReader(str(pdf))
+            for number, page in enumerate(reader.pages, start=1):
+                text = (page.extract_text() or "").strip()
+                if not text:
+                    continue
+                parts.append(
+                    f'<section class="pdf-page"><h2>第 {number} 页</h2>'
+                    f"<pre>{html.escape(text)}</pre></section>"
+                )
+            parts.append("</div>")
+            if len(parts) > 2:
+                return "\n".join(parts), "pypdf"
 
     # 5) 兜底：直接展示 tex 源码
     tex = project / main_tex
@@ -208,7 +286,7 @@ def compile_project(pid: str) -> dict[str, Any]:
         "pdfTool": pdf_tool,
         "htmlTool": html_tool,
         "paragraphCount": len(paragraphs),
-        "log": _tail(f"[PDF/{pdf_tool}]\n{pdf_log}\n\n[HTML/{html_tool}]"),
+        "log": _log_digest(f"[PDF/{pdf_tool}]\n{pdf_log}\n\n[HTML/{html_tool}]"),
     }
 
 

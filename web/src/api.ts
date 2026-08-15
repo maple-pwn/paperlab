@@ -112,6 +112,13 @@ export const api = {
 
   revisions: (pid: string) =>
     request<import('./types').RevisionsData>(`/projects/${pid}/revisions`),
+  revisionDetail: (pid: string, rev: string) =>
+    request<{ commit: string; diff: string }>(`/projects/${pid}/revisions/${rev}`),
+  revertRevision: (pid: string, rev: string) =>
+    request<{ ok: boolean; head: string; message: string }>(
+      `/projects/${pid}/revisions/${rev}/revert`,
+      { method: 'POST' },
+    ),
   startRevision: (pid: string, instruction: string) =>
     request<{ accepted: boolean; message: string; checkpoint: string | null }>(
       `/projects/${pid}/revisions`,

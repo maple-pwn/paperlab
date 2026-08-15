@@ -141,6 +141,16 @@ def git_show(project: Path, rev: str) -> str:
     return proc.stdout
 
 
+def git_revert(project: Path, rev: str) -> str:
+    """回滚某个提交（git revert，生成一条反向提交，历史不丢失）。"""
+    git_init(project)
+    proc = _git(project, "revert", "--no-edit", rev, check=False)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "未知错误").strip()
+        raise ConflictError(f"回滚失败（可能存在冲突，请查看项目目录的 git 状态）：{detail[-400:]}")
+    return _git(project, "rev-parse", "HEAD").stdout.strip()
+
+
 def _detect_main_tex(project: Path, meta: dict[str, Any]) -> str:
     candidate = meta.get("mainTex")
     if candidate and (project / candidate).is_file():
