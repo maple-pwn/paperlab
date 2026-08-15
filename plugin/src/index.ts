@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import type { Context } from '@deepseek-ai/cordis'
 import Schema from '@deepseek-ai/schemastery'
+import { installModelSelection } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent-default-model'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
@@ -203,6 +204,14 @@ export function apply(ctx: Context, config: Config) {
         agentOptions: {
           provider: selection.provider,
           model: selection.model,
+        },
+        // 把 dsh 里保存的完整模型选择（含 reasoning effort/思考强度）
+        // 安装到本次修订 agent 的请求组装上，而不是只复制 provider/model。
+        setup: (agentCtx) => {
+          installModelSelection(agentCtx, {
+            current: selection,
+            assembled: selection,
+          })
         },
       })
 
