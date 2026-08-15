@@ -43,11 +43,6 @@
     "tsup": "^8.3.5",
     "typescript": "^5.6.3"
   },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild"
-    ]
-  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"

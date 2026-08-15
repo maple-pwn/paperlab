@@ -1,2 +1,8 @@
+# pnpm 11 安装设置
+# - 允许 esbuild 执行安装脚本
+# - 非交互终端（make）下自动清理 node_modules，不询问
+# - 本地项目不强制“包发布满 24 小时”的供应链策略
 allowBuilds:
-  esbuild: set this to true or false
+  esbuild: true
+confirmModulesPurge: false
+minimumReleaseAge: 0
