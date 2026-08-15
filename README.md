@@ -18,26 +18,21 @@ main.tex ──latexmk/pandoc──▶ HTML 预览 ──点击段落──▶ �
    └──── 重新编译 ◀── git 提交 ◀── dsh agent 改写 tex ◀── DeepSeek Harness
 ```
 
-## 快速开始
-
-详见 **[docs/快速开始.md](docs/快速开始.md)**，最小流程：
+## 快速开始（一条命令）
 
 ```bash
-# 1. 安装依赖
-make install
-
-# 2. 配置模型凭据
-export DEEPSEEK_API_KEY=sk-xxxx
-
-# 3. 编译插件并启动 DeepSeek Harness（保持运行）
-make plugin-install
-make dsh
-
-# 4. 新终端启动工作台
-make server        # 浏览器打开 http://127.0.0.1:8210
+cd paperlab
+cp .env.example .env        # 可选：把 DEEPSEEK_API_KEY 填进去，AI 修改才能用
+./start.sh                  # 或 make start
 ```
 
-然后：新建/导入论文 → 编译预览 → 点击段落批注 → 「根据批注修改论文」 → 查看 diff。
+`start.sh` 会自动完成：装缺失依赖 → 构建前端/插件 → 把插件安装进 dsh profile → 启动 DeepSeek Harness → 启动工作台。
+
+浏览器打开 **http://127.0.0.1:8210**，即可：新建/导入论文 → 编译预览 → 点击段落批注 → AI 修改 → 查看 diff。
+
+- 重复执行 `./start.sh` 会**自动复用**已在运行的服务，不会重复起进程
+- `Ctrl-C` 停止本次启动的全部进程
+- 想手动分步控制，见 **[docs/快速开始.md](docs/快速开始.md)** 的分步模式
 
 ## 架构
 

@@ -17,6 +17,9 @@ plugin/lib/
 .paperlab-data/
 *.log
 
+# 密钥（模板见 .env.example）
+.env
+
 # PaperLab per-project artifacts are kept inside .paperlab/
 .paperlab/
 

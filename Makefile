@@ -9,7 +9,11 @@ DSH_HOME ?= $(HOME)/.dsh
 # dsh 可执行文件；若不在 PATH 中，可指定完整路径：make plugin-install DSH=/path/to/dsh
 DSH ?= dsh
 
-.PHONY: install server web-build web-dev plugin-build plugin-install plugin-test dsh test clean
+.PHONY: start install server web-build web-dev plugin-build plugin-install plugin-test dsh test clean
+
+## 一键启动：自动装依赖/装插件/拉起 dsh 与工作台（推荐）
+start:
+	./start.sh
 
 ## 安装全部依赖（Python 后端 + React 前端 + dsh 插件）
 install:
