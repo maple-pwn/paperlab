@@ -1,0 +1,15 @@
+{
+  "name": "dsh-profile-paperlab",
+  "private": true,
+  "dependencies": {
+    "dsh-paperlab": "link:/home/maple/sth/paperlab/plugin"
+  },
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "@deepseek-ai/dsh-base",
+        "dsh-paperlab"
+      ]
+    }
+  }
+}

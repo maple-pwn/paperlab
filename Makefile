@@ -6,6 +6,8 @@ SERVER_PORT ?= 8210
 DSH_PROFILE ?= paperlab
 PLUGIN_URL ?= http://127.0.0.1:3923
 DSH_HOME ?= $(HOME)/.dsh
+# dsh 可执行文件；若不在 PATH 中，可指定完整路径：make plugin-install DSH=/path/to/dsh
+DSH ?= dsh
 
 .PHONY: install server web-build web-dev plugin-build plugin-install plugin-test dsh test clean
 
@@ -34,7 +36,14 @@ plugin-build:
 
 ## 把插件安装进 dsh profile（首次会初始化 profile）
 plugin-install: plugin-build
-	dsh plugin --profile $(DSH_PROFILE) add ./plugin
+	@command -v $(DSH) >/dev/null 2>&1 || { \
+		echo "✗ 找不到 dsh 命令。两种解决方式："; \
+		echo "  1. 链接已有二进制：ln -sfn \$$(find ~/.npm/_npx -name dsh -type f | head -1) ~/.local/bin/dsh"; \
+		echo "  2. 全局安装：pnpm add -g @deepseek-ai/dsh"; \
+		echo "  或手动指定：make plugin-install DSH=/完整路径/dsh"; \
+		exit 1; \
+	}
+	$(DSH) plugin --profile $(DSH_PROFILE) add ./plugin
 
 ## 插件工具逻辑单测（无需模型）
 plugin-test: plugin-build
@@ -42,7 +51,8 @@ plugin-test: plugin-build
 
 ## 启动 DeepSeek Harness（加载 paperlab profile）
 dsh:
-	dsh --profile $(DSH_PROFILE)
+	@command -v $(DSH) >/dev/null 2>&1 || { echo "✗ 找不到 dsh 命令，请先参考 make plugin-install 的提示修复 PATH"; exit 1; }
+	$(DSH) --profile $(DSH_PROFILE)
 
 ## 全部测试
 test:
