@@ -1,38 +1,52 @@
+<div align="center">
+
+<img src="docs/assets/logo.svg" width="120" alt="PaperLab logo">
+
 # PaperLab
 
-[中文](README.md) · [Quick Start](docs/快速开始.md) · [Architecture](docs/architecture.md) · [MIT License](LICENSE)
+**An Overleaf-style paper revision workbench, powered by a DeepSeek Harness plugin.**
 
-**An Overleaf-style iterative paper revision workbench.** Edit LaTeX on the left, see a real rendered PDF in the middle, and annotate any selected text. The AI revision engine is an official DeepSeek Harness bundle plugin that rewrites the paper according to your annotations, verifies it compiles, and commits each revision to git.
+[中文](README.md) · [Quick Start](docs/快速开始.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
 
-```
-main.tex ──XeLaTeX/latexmk──▶ PDF preview ──select text──▶ annotation (page + rect)
-   ▲                                                          │
-   │                                                  click "AI Revise"
-   │                                                          ▼
-   └── auto recompile ◀── git commit ◀── dsh agent edits ◀── DeepSeek Harness
-```
+[![license](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
+[![npm](https://img.shields.io/npm/v/dsh-paperlab?style=flat-square)](https://www.npmjs.com/package/dsh-paperlab)
+[![dsh-plugin](https://img.shields.io/badge/dsh--plugin-%E2%9C%93-4D6BFE?style=flat-square)](https://github.com/topics/dsh-plugin)
+[![stars](https://img.shields.io/github/stars/maple-pwn/paperlab?style=flat-square)](https://github.com/maple-pwn/paperlab)
+
+</div>
+
+Edit LaTeX and see the real rendered PDF in one place. Select any text to annotate, then let a DeepSeek Harness agent revise the paper annotation by annotation — with compile verification, git commits, diffs, rollback, and export.
+
+<img src="docs/assets/ui.svg" alt="PaperLab UI" width="100%">
 
 ## ✨ Features
 
-- **Overleaf-style UI** with draggable three-pane layout (source / PDF / panels); source edits auto-save and auto-compile
-- **Real PDF preview** via PDF.js — formulas, figures and layout identical to the final PDF, with built-in CMaps for CJK
-- **Select-any-text annotations**: pick any text in the PDF, comment, and the yellow highlight lands at the exact position; "Locate" shows the pre-revision text in a red popup
-- **AI revision** powered by the `dsh-paperlab` bundle plugin: `read paper & annotations → uniquely-matched edits → compile check → git commit → mark annotations resolved`
-- **Live execution trace**: a wide-screen view streams the agent's reasoning, tool-call timeline and output with an elapsed timer and LIVE badge
-- **Model & orchestration controls** inside the workbench: provider / model / reasoning effort (written to dsh settings) and agent preset (standard / minimal / PTC / create / custom, saved per project)
-- **Full versioning**: every project is a git repository with checkpoints around AI revisions; browse history, inspect any diff, one-click `git revert`
-- **One-click export**: source files (with annotations), compiled PDFs, and full git history packaged as a zip
-- **Robust compilation**: respects `latexmkrc`, auto-detects `xeCJK/fontspec` for XeLaTeX, supports latexmk / xelatex / pdflatex / tectonic
+| 🖥 UI | 📄 Annotation | 🤖 AI revision |
+|---|---|---|
+| Overleaf-style three panes, draggable | Select **any text** in the PDF to comment | dsh agent: read annotations → uniquely-matched edits → compile check → git commit |
+| Source edits **auto-save and auto-compile** | Yellow highlights pinned by page coordinates | **Wide-screen trace** streams reasoning / tool calls / output with timer and LIVE badge |
+| True PDF rendering (formulas, figures, layout) | "Locate" shows the **pre-revision text** in a red popup | Switch model / **reasoning effort** / agent preset in the workbench |
+
+| 📜 Versioning | 📦 Engineering |
+|---|---|
+| Every project is a git repo with AI checkpoints | One-click export: sources (+ annotations) / PDF / git history |
+| History browser, arbitrary diffs, one-click revert | Auto XeLaTeX detection, respects latexmkrc, multi-engine fallback chain |
+
+## 🔄 Workflow
+
+<img src="docs/assets/workflow.svg" alt="PaperLab workflow" width="100%">
 
 ## 🏗 Architecture
 
+The AI engine runs entirely inside DeepSeek Harness; the workbench never calls model APIs directly.
+
 | Part | Stack | Responsibility |
 |------|-------|----------------|
-| `web/` | React + Vite + PDF.js | Overleaf-style UI, PDF text selection, trace view, history/export |
+| `web/` | React + Vite + PDF.js | three-pane UI, PDF text selection, trace view, history/export |
 | `server/` | FastAPI | project management, LaTeX compile, annotations, git history, static hosting |
-| `plugin/` | DeepSeek Harness bundle (TypeScript) | registers paper-revision tools for the dsh agent, embedded HTTP endpoint, model/preset settings proxy |
+| `plugin/` | DeepSeek Harness bundle (TypeScript) | paper-revision tools + HTTP trigger + model/preset settings proxy |
 
-The AI loop runs entirely inside DeepSeek Harness: PaperLab never calls model APIs directly. See [docs/architecture.md](docs/architecture.md) for details.
+See [docs/architecture.md](docs/architecture.md).
 
 ## 🚀 Quick Start
 
@@ -41,32 +55,24 @@ Prerequisites: Node.js ≥ 20, pnpm ≥ 10, Python ≥ 3.11, git, DeepSeek Harne
 ```bash
 git clone https://github.com/maple-pwn/paperlab.git
 cd paperlab
-cp .env.example .env        # optional: DEEPSEEK_API_KEY (or configure it later in the dsh Web UI)
-./start.sh                  # or make start
+./start.sh                # or make start
 ```
 
-Open **http://127.0.0.1:8210** and: create/import a project → compile → select text in the PDF to annotate → "AI Revise" tab → review diff / history → export.
+Open **http://127.0.0.1:8210**.
 
-## 📦 Installing the plugin (dsh users)
+> 🔑 **Credentials belong to dsh**: configure them on the Models page of the dsh Web UI (http://127.0.0.1:3080). PaperLab never touches your API keys.
 
-The repository root is an installable dsh bundle (`dsh.bundle` + `cordis.patch.yml` + prebuilt `lib/`):
+## 📦 Installing the plugin
+
+The repository root is an official-format dsh bundle (`dsh.bundle` + `cordis.patch.yml` + prebuilt `lib/`):
 
 ```bash
-# npm
-dsh plugin --profile paperlab add dsh-paperlab
-
-# GitHub (built artifacts are committed, no local build needed)
-dsh plugin --profile paperlab add github:maple-pwn/paperlab
-
-# local checkout (development; run make plugin-build first)
-dsh plugin --profile paperlab add .
+dsh plugin --profile paperlab add dsh-paperlab                     # npm
+dsh plugin --profile paperlab add github:maple-pwn/paperlab        # GitHub
+dsh plugin --profile paperlab add .                                # local development
 ```
 
-> ⚠️ Installing a plugin runs third-party code with your permissions. Review the source first, and try it in an environment without your credentials.
-
-## 🔧 Model & orchestration
-
-In the workbench's "Settings" tab you can switch provider / model / reasoning effort (synced with dsh settings) and the agent preset used for revisions (auto-discovered from dsh's shipped presets and `$DSH_HOME/.agent-presets`, saved per project).
+> ⚠️ Installing a plugin runs third-party code with your permissions. Review the source and try it without your credentials first.
 
 ## 🧪 Tests
 
@@ -80,4 +86,5 @@ make test
 
 ## 🔗 Community
 
-Built as an official DeepSeek Harness bundle (`dsh.bundle`). Add the [`dsh-plugin`](https://github.com/topics/dsh-plugin) topic to your repository to join the plugin ecosystem.
+- Join the [DeepSeek Harness plugin ecosystem](https://github.com/topics/dsh-plugin) (topic: `dsh-plugin`)
+- Issues & ideas: [GitHub Issues](https://github.com/maple-pwn/paperlab/issues)

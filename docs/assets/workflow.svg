@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" font-family="PingFang SC, Microsoft YaHei, system-ui, sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="340" rx="20" fill="#f8fafc"/>
+
+  <g>
+    <rect x="40" y="130" width="170" height="80" rx="14" fill="#ffffff" stroke="#4D6BFE" stroke-width="2"/>
+    <text x="125" y="165" text-anchor="middle" font-size="20" fill="#1f2733" font-weight="bold">main.tex</text>
+    <text x="125" y="190" text-anchor="middle" font-size="13" fill="#687386">LaTeX 源码</text>
+  </g>
+  <line x1="215" y1="170" x2="285" y2="170" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <g>
+    <rect x="290" y="120" width="180" height="100" rx="14" fill="#ffffff" stroke="#0ca678" stroke-width="2"/>
+    <text x="380" y="158" text-anchor="middle" font-size="18" fill="#1f2733" font-weight="bold">编译</text>
+    <text x="380" y="182" text-anchor="middle" font-size="13" fill="#687386">XeLaTeX / latexmk</text>
+    <text x="380" y="202" text-anchor="middle" font-size="13" fill="#687386">自动识别引擎</text>
+  </g>
+  <line x1="475" y1="170" x2="545" y2="170" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <g>
+    <rect x="550" y="120" width="180" height="100" rx="14" fill="#ffffff" stroke="#4D6BFE" stroke-width="2"/>
+    <text x="640" y="158" text-anchor="middle" font-size="18" fill="#1f2733" font-weight="bold">PDF 预览</text>
+    <text x="640" y="182" text-anchor="middle" font-size="13" fill="#687386">真实排版渲染</text>
+    <text x="640" y="202" text-anchor="middle" font-size="13" fill="#687386">任意选中文字</text>
+  </g>
+  <line x1="735" y1="170" x2="805" y2="170" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <g>
+    <rect x="810" y="120" width="180" height="100" rx="14" fill="#fff7e6" stroke="#fab005" stroke-width="2"/>
+    <text x="900" y="158" text-anchor="middle" font-size="18" fill="#1f2733" font-weight="bold">批注</text>
+    <text x="900" y="182" text-anchor="middle" font-size="13" fill="#687386">黄色高亮落位</text>
+    <text x="900" y="202" text-anchor="middle" font-size="13" fill="#687386">修改前原文对照</text>
+  </g>
+  <line x1="900" y1="220" x2="900" y2="260" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <g>
+    <rect x="810" y="262" width="180" height="60" rx="14" fill="#eef2ff" stroke="#4D6BFE" stroke-width="2"/>
+    <text x="900" y="288" text-anchor="middle" font-size="17" fill="#1f2733" font-weight="bold">dsh agent 改写</text>
+    <text x="900" y="308" text-anchor="middle" font-size="12" fill="#687386">读取批注 → 修改 → 编译验证</text>
+  </g>
+  <line x1="990" y1="292" x2="1055" y2="292" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <g>
+    <rect x="1060" y="262" width="120" height="60" rx="14" fill="#ffffff" stroke="#0ca678" stroke-width="2"/>
+    <text x="1120" y="288" text-anchor="middle" font-size="17" fill="#1f2733" font-weight="bold">git 提交</text>
+    <text x="1120" y="308" text-anchor="middle" font-size="12" fill="#687386">diff · 回滚</text>
+  </g>
+
+  <path d="M40 65 Q 600 20 1160 65" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="6 6"/>
+  <text x="600" y="48" text-anchor="middle" font-size="14" fill="#687386">一轮迭代完成 → 重新编译 → 下一轮</text>
+</svg>
