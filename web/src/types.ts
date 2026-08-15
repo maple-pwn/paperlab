@@ -82,6 +82,35 @@ export interface RevisionResult {
   error?: string
 }
 
+export interface TraceEntry {
+  t?: number
+  kind:
+    | 'text'
+    | 'reasoning'
+    | 'tool-call'
+    | 'tool-result'
+    | 'turn-start'
+    | 'turn-end'
+    | 'step-start'
+    | 'step-end'
+    | 'finish'
+  text?: string
+  name?: string
+  callId?: string
+  args?: string
+  ok?: boolean
+  error?: string
+  turn?: number
+  step?: number
+  reason?: string
+}
+
+export interface TraceData {
+  lines: string[]
+  after: number
+  done: boolean
+}
+
 export interface RevisionStatus {
   status: 'idle' | 'running' | 'done'
   request: { instruction: string; requestedAt: string } | null

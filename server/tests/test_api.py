@@ -180,6 +180,24 @@ def test_xetex_engine_detection():
     assert _needs_xetex(project, main_tex) is False
 
 
+def test_revision_trace_endpoint():
+    from app import project_store as ps
+
+    pid = test_create_and_list_projects()
+    project = ps.resolve_project(pid)
+    dot = project / ".paperlab"
+    dot.mkdir(exist_ok=True)
+    (dot / "revision-trace.jsonl").write_text(
+        '{"kind":"text","text":"开始修改"}\n{"kind":"tool-call","name":"paperlab_read_state"}\n',
+        encoding="utf-8",
+    )
+
+    first = client.get(f"/api/projects/{pid}/revisions/trace", params={"after": 0}).json()
+    assert first["after"] == 2 and len(first["lines"]) == 2
+    second = client.get(f"/api/projects/{pid}/revisions/trace", params={"after": 2}).json()
+    assert second["lines"] == []
+
+
 def test_export_zip():
     from app import project_store as ps
 

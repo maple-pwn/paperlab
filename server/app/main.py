@@ -296,6 +296,20 @@ def latest_revision(pid: str) -> dict[str, Any]:
     return {"status": "idle", "request": None, "result": None, "diff": ""}
 
 
+@app.get("/api/projects/{pid}/revisions/trace")
+def revision_trace(pid: str, after: int = 0) -> dict[str, Any]:
+    """dsh agent 的实时执行轨迹（思考、输出、工具调用），增量拉取。"""
+    project = ps.resolve_project(pid)
+    path = project / ".paperlab" / "revision-trace.jsonl"
+    result = ps.read_revision_result(project)
+    request = ps.read_revision_request(project)
+    done = result is not None or request is None
+    if not path.exists():
+        return {"lines": [], "after": after, "done": done}
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    return {"lines": lines[after:], "after": len(lines), "done": done}
+
+
 @app.get("/api/projects/{pid}/revisions/{rev}")
 def revision_detail(pid: str, rev: str) -> dict[str, Any]:
     project = ps.resolve_project(pid)

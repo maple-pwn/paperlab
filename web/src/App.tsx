@@ -11,6 +11,7 @@ import PdfPreview, { type PdfSelection } from './components/PdfPreview'
 import SourcePane from './components/SourcePane'
 import AnnotationSidebar from './components/AnnotationSidebar'
 import RevisionPanel from './components/RevisionPanel'
+import RevisionTrace from './components/RevisionTrace'
 import DiffView from './components/DiffView'
 import HistoryModal from './components/HistoryModal'
 import ExportModal from './components/ExportModal'
@@ -409,6 +410,7 @@ export default function App() {
             onStart={startRevision}
             onShowDiff={() => setDiffOpen(true)}
           />
+          <RevisionTrace pid={pid} running={revisionRunning} />
           <AnnotationSidebar
             annotations={annotations}
             onResolve={(ann) => void patchAnnotation(ann, { status: 'resolved' })}

@@ -135,4 +135,6 @@ export const api = {
     ),
   latestRevision: (pid: string) =>
     request<import('./types').RevisionStatus>(`/projects/${pid}/revisions/latest`),
+  revisionTrace: (pid: string, after: number) =>
+    request<import('./types').TraceData>(`/projects/${pid}/revisions/trace?after=${after}`),
 }

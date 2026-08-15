@@ -146,8 +146,10 @@ export default function PdfPreview({ pid, pdfUrl, annotations, onSelect, onHighl
     }
   }, [pdfUrl])
 
-  // 2) 用 pdfminer 字符层填充透明文本，保证中文可选中
+  // 2) 用 pdfminer 字符层填充透明文本，保证中文可选中。
+  //    必须在全部页面渲染完成后再建层（修复此前“第 10 页之后选不中”的竞态）。
   useEffect(() => {
+    if (rendered < total || total === 0) return
     let cancelled = false
     void (async () => {
       try {
@@ -156,6 +158,7 @@ export default function PdfPreview({ pid, pdfUrl, annotations, onSelect, onHighl
         for (const pageData of data.pages) {
           const entry = pagesRef.current.find((p) => p.wrap.dataset.page === String(pageData.page))
           if (!entry) continue
+          entry.textLayer.querySelectorAll('.pl-text-run').forEach((el) => el.remove())
           const sx = entry.viewport.width / pageData.width
           const sy = entry.viewport.height / pageData.height
           for (const run of pageData.runs) {
@@ -168,7 +171,8 @@ export default function PdfPreview({ pid, pdfUrl, annotations, onSelect, onHighl
             span.style.top = `${(pageData.height - run.y1) * sy}px`
             span.style.width = `${width}px`
             span.style.height = `${height}px`
-            span.style.fontSize = `${height * 0.95}px`
+            span.style.fontSize = `${height * 0.9}px`
+            span.style.lineHeight = `${height}px`
             entry.textLayer.appendChild(span)
           }
         }
@@ -179,7 +183,7 @@ export default function PdfPreview({ pid, pdfUrl, annotations, onSelect, onHighl
     return () => {
       cancelled = true
     }
-  }, [pid, pdfUrl])
+  }, [pid, pdfUrl, rendered, total])
 
   // 3) 批注高亮（黄色矩形，点击可跳转）
   const renderHighlights = useCallback(() => {
@@ -223,8 +227,20 @@ export default function PdfPreview({ pid, pdfUrl, annotations, onSelect, onHighl
     ) ?? null) as HTMLElement | null
     if (!pageWrap || !containerRef.current?.contains(pageWrap)) return
     const page = Number(pageWrap.dataset.page)
+
+    // 优先用被选中 run 的边框求并集（对齐我们铺的文本层，避免浏览器 line box 偏移）
+    let rects: DOMRect[] = []
+    for (const span of Array.from(pageWrap.querySelectorAll<HTMLElement>('.pl-text-run'))) {
+      try {
+        if (range.intersectsNode(span)) rects.push(span.getBoundingClientRect())
+      } catch {
+        /* 忽略单个节点 */
+      }
+    }
+    if (rects.length === 0) rects = Array.from(range.getClientRects())
+
     const rect = normalizedRect(
-      Array.from(range.getClientRects()),
+      rects,
       pageWrap.getBoundingClientRect(),
       { w: Number(pageWrap.dataset.width), h: Number(pageWrap.dataset.height) },
     )

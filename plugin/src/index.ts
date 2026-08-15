@@ -1,6 +1,6 @@
 /** dsh-paperlab：DeepSeek Harness 论文迭代修改插件。 */
 import { randomUUID } from 'node:crypto'
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { access, appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import type { Context } from '@deepseek-ai/cordis'
@@ -70,6 +70,87 @@ function lastTurnError(events: readonly unknown[]): string | null {
   return null
 }
 
+async function appendTrace(file: string, entry: unknown): Promise<void> {
+  try {
+    await appendFile(file, `${JSON.stringify(entry)}\n`, 'utf8')
+  } catch {
+    /* trace 写入失败不影响修订 */
+  }
+}
+
+/** 把 dsh session 事件转成前端可读的轻量轨迹条目。 */
+function toTraceEntry(event: unknown, callNames: Map<string, string>): Record<string, unknown> | null {
+  const ev = event as {
+    type?: string
+    data?: Record<string, unknown>
+  }
+  const data = ev.data ?? {}
+  switch (ev.type) {
+    case 'assistant/chunk': {
+      const chunk = data.chunk as
+        | { type?: string; text?: string; reason?: { kind?: string } }
+        | undefined
+      if (!chunk) return null
+      if (chunk.type === 'text-delta' && chunk.text) return { kind: 'text', text: chunk.text }
+      if (chunk.type === 'reasoning-delta' && chunk.text) return { kind: 'reasoning', text: chunk.text }
+      if (chunk.type === 'finish') return { kind: 'finish', reason: chunk.reason?.kind ?? 'done' }
+      return null
+    }
+    case 'tool/call': {
+      const callId = String(data.callId ?? '')
+      const name = String(data.name ?? '')
+      callNames.set(callId, name)
+      return {
+        kind: 'tool-call',
+        callId,
+        name,
+        args: String(data.arguments ?? '').slice(0, 2000),
+      }
+    }
+    case 'tool/result': {
+      const message = data.message as
+        | { callId?: unknown; content?: { type?: string; text?: unknown }[] }
+        | undefined
+      const callId = String(message?.callId ?? '')
+      const name = callNames.get(callId) ?? 'tool'
+      const text = Array.isArray(message?.content)
+        ? message.content
+            .filter((block) => block?.type === 'text')
+            .map((block) => String(block.text ?? ''))
+            .join('\n')
+            .slice(0, 2000)
+        : ''
+      const error = data.error as { name?: unknown; code?: unknown } | undefined
+      return {
+        kind: 'tool-result',
+        callId,
+        name,
+        ok: !error,
+        error: error ? String(error.code ?? error.name) : undefined,
+        text,
+      }
+    }
+    case 'turn/start':
+      return { kind: 'turn-start', turn: data.turn }
+    case 'turn/end': {
+      const reason = data.reason as
+        | { kind?: string; error?: { message?: unknown }; blockedReason?: unknown }
+        | undefined
+      return {
+        kind: 'turn-end',
+        reason: reason?.kind,
+        error: reason?.error?.message ?? reason?.blockedReason,
+      }
+    }
+    case 'step/start':
+      return { kind: 'step-start', turn: data.turn, step: data.step }
+    case 'step/end':
+      return { kind: 'step-end', turn: data.turn, step: data.step }
+    default:
+      return null
+  }
+}
+
 export function apply(ctx: Context, config: Config) {
   const logger = ctx.logger(name)
 
@@ -123,6 +204,16 @@ export function apply(ctx: Context, config: Config) {
           provider: selection.provider,
           model: selection.model,
         },
+      })
+
+      // 实时轨迹：把该 session 的事件流写入 .paperlab/revision-trace.jsonl
+      const traceFile = path.join(dot, 'revision-trace.jsonl')
+      await writeFile(traceFile, '', 'utf8')
+      const callNames = new Map<string, string>()
+      const offTrace = ctx.on('session/event', (session, event) => {
+        if (session.id !== sessionId) return
+        const entry = toTraceEntry(event, callNames)
+        if (entry) void appendTrace(traceFile, { t: Date.now(), ...entry })
       })
 
       running.add(projectDir)
@@ -201,6 +292,7 @@ export function apply(ctx: Context, config: Config) {
           )
         } finally {
           running.delete(projectDir)
+          offTrace()
           await handle.dispose().catch(() => undefined)
           logger.info(`修订会话结束：${sessionId}`)
         }
