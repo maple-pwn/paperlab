@@ -14,6 +14,7 @@ plugin/lib/
 .dsh-test/
 .data-local/
 .data/
+.paperlab-data/
 *.log
 
 # PaperLab per-project artifacts are kept inside .paperlab/
