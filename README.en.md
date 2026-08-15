@@ -17,7 +17,7 @@
 
 Edit LaTeX and see the real rendered PDF in one place. Select any text to annotate, then let a DeepSeek Harness agent revise the paper annotation by annotation — with compile verification, git commits, diffs, rollback, and export.
 
-<img src="docs/assets/ui.svg" alt="PaperLab UI" width="100%">
+<img src="docs/assets/screenshot.png" alt="PaperLab UI screenshot" width="100%">
 
 ## ✨ Features
 

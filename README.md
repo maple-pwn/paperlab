@@ -17,7 +17,7 @@
 
 在浏览器里编辑 LaTeX、看真实排版的 PDF、选中任意文字写批注；点一下按钮，DeepSeek Harness 的 agent 就会按批注逐条改写论文、验证编译、提交 git——所有修改都有 diff、可回滚、可导出。
 
-<img src="docs/assets/ui.svg" alt="PaperLab 界面示意图" width="100%">
+<img src="docs/assets/screenshot.png" alt="PaperLab 界面截图" width="100%">
 
 ## ✨ 功能
 
