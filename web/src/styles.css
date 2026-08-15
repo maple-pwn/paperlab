@@ -132,6 +132,7 @@ button { font-family: inherit; cursor: pointer; }
 .textLayer span, .textLayer br {
   color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%;
 }
+.textLayer .pl-text-run { overflow: hidden; white-space: pre; }
 .textLayer span::selection { background: rgba(0, 90, 255, 0.28); }
 
 /* 批注高亮 */

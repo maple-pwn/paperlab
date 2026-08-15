@@ -1,3 +1,22 @@
+export interface PdfTextRun {
+  text: string
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+
+export interface PdfTextPage {
+  page: number
+  width: number
+  height: number
+  runs: PdfTextRun[]
+}
+
+export interface PdfTextLayer {
+  pages: PdfTextPage[]
+}
+
 export interface ProjectInfo {
   id: string
   name: string

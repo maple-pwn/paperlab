@@ -304,3 +304,84 @@ def preview_paragraphs(pid: str) -> list[dict[str, str]]:
     if not path.exists():
         return []
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _iter_chars(layout, out: list) -> None:
+    """递归收集 LTChar（跳过页码等 Annotation）。"""
+    from pdfminer.layout import LTChar, LTContainer
+
+    if isinstance(layout, LTChar):
+        out.append(layout)
+        return
+    if isinstance(layout, LTContainer):
+        for child in layout:
+            _iter_chars(child, out)
+
+
+def pdf_text_layer(pid: str) -> dict[str, Any]:
+    """用 pdfminer 生成精确文本层：字符坐标 + 汉字，供前端自定义选中层。
+
+    返回 {"pages": [{page, width, height, runs: [{text, x0, y0, x1, y1}]}]}，
+    坐标为 PDF points（原点左下角）。
+    """
+    from pdfminer.high_level import extract_pages
+    from pdfminer.layout import LTChar, LTPage
+
+    project = ps.resolve_project(pid)
+    meta = ps.load_meta(project)
+    main_tex = meta.get("mainTex") or "main.tex"
+    pdf = project / Path(main_tex).with_suffix(".pdf")
+    if not pdf.exists():
+        raise ps.ConflictError("尚未编译出 PDF")
+
+    pages: list[dict[str, Any]] = []
+    for page_number, page in enumerate(extract_pages(pdf), start=1):
+        if not isinstance(page, LTPage):
+            continue
+        chars: list[LTChar] = []
+        _iter_chars(page, chars)
+        if not chars:
+            continue
+
+        # PDF 坐标：y 自下而上；从上到下、从左到右排序
+        chars.sort(key=lambda c: (-round(c.y1, 1), round(c.x0, 1)))
+
+        runs: list[dict[str, Any]] = []
+        current: dict[str, Any] | None = None
+        for ch in chars:
+            ch_height = max(ch.y1 - ch.y0, 0.1)
+            ch_width = max(ch.x1 - ch.x0, 0.1)
+            text = ch.get_text()
+            if not text:
+                continue
+            new_line = current is None or abs(ch.y1 - current["y1"]) > max(1.5, ch_height * 0.6)
+            new_gap = (
+                not new_line
+                and ch.x0 - current["x1"] > max(3.0, ch_width * 2.5)
+            )
+            if current is None or new_line or new_gap:
+                if current is not None:
+                    runs.append(current)
+                current = {
+                    "text": text,
+                    "x0": ch.x0,
+                    "y0": ch.y0,
+                    "x1": ch.x1,
+                    "y1": ch.y1,
+                }
+            else:
+                current["text"] += text
+                current["x0"] = min(current["x0"], ch.x0)
+                current["y0"] = min(current["y0"], ch.y0)
+                current["x1"] = max(current["x1"], ch.x1)
+                current["y1"] = max(current["y1"], ch.y1)
+        if current is not None:
+            runs.append(current)
+
+        pages.append({
+            "page": page_number,
+            "width": page.width,
+            "height": page.height,
+            "runs": runs,
+        })
+    return {"pages": pages}

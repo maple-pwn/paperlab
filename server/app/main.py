@@ -150,6 +150,15 @@ def project_pdf(pid: str) -> FileResponse:
     )
 
 
+@app.get("/api/projects/{pid}/pdf/text")
+def project_pdf_text(pid: str) -> dict[str, Any]:
+    """返回 PDF 的字符级文本层（页面坐标 + 文本），供前端精确选中批注。"""
+    try:
+        return compile_service.pdf_text_layer(pid)
+    except ps.ConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @app.get("/api/projects/{pid}/paragraphs")
 def paragraphs(pid: str) -> list[dict[str, str]]:
     return compile_service.preview_paragraphs(pid)

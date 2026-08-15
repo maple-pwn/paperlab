@@ -87,6 +87,8 @@ export const api = {
   },
   paragraphs: (pid: string) =>
     request<import('./types').Paragraph[]>(`/projects/${pid}/paragraphs`),
+  pdfTextLayer: (pid: string) =>
+    request<import('./types').PdfTextLayer>(`/projects/${pid}/pdf/text`),
 
   listAnnotations: (pid: string) =>
     request<import('./types').Annotation[]>(`/projects/${pid}/annotations`),

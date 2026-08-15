@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as pdfjsLib from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import type { Annotation } from '../types'
+import { api } from '../api'
+import type { Annotation, PdfTextLayer } from '../types'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
 
@@ -14,6 +15,7 @@ export interface PdfSelection {
 }
 
 interface Props {
+  pid: string
   pdfUrl: string
   annotations: Annotation[]
   onSelect: (selection: PdfSelection) => void
@@ -48,7 +50,7 @@ function normalizedRect(rects: DOMRect[], pageRect: DOMRect, pageCss: { w: numbe
   return [left, top, width, height] as [number, number, number, number]
 }
 
-export default function PdfPreview({ pdfUrl, annotations, onSelect, onHighlightClick }: Props) {
+export default function PdfPreview({ pid, pdfUrl, annotations, onSelect, onHighlightClick }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const pagesRef = useRef<PageRef[]>([])
   const loadingTaskRef = useRef<pdfjsLib.PDFDocumentLoadingTask | null>(null)
@@ -56,7 +58,7 @@ export default function PdfPreview({ pdfUrl, annotations, onSelect, onHighlightC
   const [total, setTotal] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
-  // 渲染 PDF 全部页面：canvas + 可选中的文本层
+  // 1) 渲染 PDF 全部页面的 canvas
   useEffect(() => {
     let cancelled = false
     const container = containerRef.current
@@ -67,7 +69,12 @@ export default function PdfPreview({ pdfUrl, annotations, onSelect, onHighlightC
     setRendered(0)
     setTotal(0)
 
-    const task = pdfjsLib.getDocument({ url: pdfUrl })
+    const task = pdfjsLib.getDocument({
+      url: pdfUrl,
+      cMapUrl: '/cmaps/',
+      cMapPacked: true,
+      standardFontDataUrl: '/standard_fonts/',
+    })
     loadingTaskRef.current = task
 
     void (async () => {
@@ -76,9 +83,7 @@ export default function PdfPreview({ pdfUrl, annotations, onSelect, onHighlightC
         if (cancelled) return
         setTotal(pdf.numPages)
 
-        // 用第一页宽度决定缩放（A4 等宽），后续页沿用同一比例
         let scale = 1.3
-
         for (let number = 1; number <= pdf.numPages; number++) {
           if (cancelled) return
           const page = await pdf.getPage(number)
@@ -109,9 +114,9 @@ export default function PdfPreview({ pdfUrl, annotations, onSelect, onHighlightC
           canvas.style.height = `${viewport.height}px`
           wrap.appendChild(canvas)
 
+          // 自定义文本层：由服务端 pdfminer 字符坐标生成，中文可精确选中
           const textLayer = document.createElement('div')
           textLayer.className = 'textLayer'
-          textLayer.style.setProperty('--scale-factor', String(viewport.scale))
           wrap.appendChild(textLayer)
 
           container.appendChild(wrap)
@@ -119,15 +124,11 @@ export default function PdfPreview({ pdfUrl, annotations, onSelect, onHighlightC
           pagesRef.current.push(entry)
 
           const ctx = canvas.getContext('2d')!
-          await page.render({ canvasContext: ctx, viewport, transform: outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined }).promise
-
-          const textContent = await page.getTextContent()
-          const layer = new pdfjsLib.TextLayer({
-            textContentSource: textContent,
-            container: textLayer,
+          await page.render({
+            canvasContext: ctx,
             viewport,
-          })
-          await layer.render()
+            transform: outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined,
+          }).promise
 
           if (!cancelled) setRendered((n) => n + 1)
         }
@@ -145,7 +146,42 @@ export default function PdfPreview({ pdfUrl, annotations, onSelect, onHighlightC
     }
   }, [pdfUrl])
 
-  // 重建批注高亮（黄色矩形，点击可跳转到批注）
+  // 2) 用 pdfminer 字符层填充透明文本，保证中文可选中
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const data: PdfTextLayer = await api.pdfTextLayer(pid)
+        if (cancelled || !containerRef.current) return
+        for (const pageData of data.pages) {
+          const entry = pagesRef.current.find((p) => p.wrap.dataset.page === String(pageData.page))
+          if (!entry) continue
+          const sx = entry.viewport.width / pageData.width
+          const sy = entry.viewport.height / pageData.height
+          for (const run of pageData.runs) {
+            const span = document.createElement('span')
+            const width = Math.max((run.x1 - run.x0) * sx, 0.5)
+            const height = Math.max((run.y1 - run.y0) * sy, 1)
+            span.className = 'pl-text-run'
+            span.textContent = run.text
+            span.style.left = `${run.x0 * sx}px`
+            span.style.top = `${(pageData.height - run.y1) * sy}px`
+            span.style.width = `${width}px`
+            span.style.height = `${height}px`
+            span.style.fontSize = `${height * 0.95}px`
+            entry.textLayer.appendChild(span)
+          }
+        }
+      } catch {
+        // 文本层失败不阻塞 PDF 渲染
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [pid, pdfUrl])
+
+  // 3) 批注高亮（黄色矩形，点击可跳转）
   const renderHighlights = useCallback(() => {
     const container = containerRef.current
     if (!container) return
@@ -174,14 +210,17 @@ export default function PdfPreview({ pdfUrl, annotations, onSelect, onHighlightC
     renderHighlights()
   }, [renderHighlights])
 
-  // 鼠标选择文本 → 计算页码与归一化矩形
+  // 4) 鼠标选中文字 → 页码 + 归一化矩形
   const handleMouseUp = (e: React.MouseEvent) => {
     const selection = window.getSelection()
     if (!selection || selection.isCollapsed) return
     const text = selection.toString().replace(/\s+/g, ' ').trim()
     if (!text) return
     const range = selection.getRangeAt(0)
-    const pageWrap = (range.commonAncestorContainer as HTMLElement).closest?.('.pdf-page-wrap') as HTMLElement | null
+    const node = range.commonAncestorContainer
+    const pageWrap = ((node instanceof Element ? node : node.parentElement)?.closest?.(
+      '.pdf-page-wrap',
+    ) ?? null) as HTMLElement | null
     if (!pageWrap || !containerRef.current?.contains(pageWrap)) return
     const page = Number(pageWrap.dataset.page)
     const rect = normalizedRect(

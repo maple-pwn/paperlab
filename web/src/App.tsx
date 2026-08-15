@@ -370,6 +370,7 @@ export default function App() {
           {pdfUrl ? (
             <PdfPreview
               key={`${pid}-${project?.lastCompiled}`}
+              pid={pid ?? ''}
               pdfUrl={pdfUrl}
               annotations={annotations}
               onSelect={handlePdfSelect}
