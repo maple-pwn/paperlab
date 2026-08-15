@@ -11,10 +11,11 @@ from __future__ import annotations
 import uuid
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -157,6 +158,24 @@ def project_pdf_text(pid: str) -> dict[str, Any]:
         return compile_service.pdf_text_layer(pid)
     except ps.ConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/api/projects/{pid}/export")
+def export_project(
+    pid: str,
+    sources: bool = True,
+    pdf: bool = True,
+    history: bool = False,
+) -> StreamingResponse:
+    """导出项目 zip：论文源文件 / 编译 PDF / git 历史。"""
+    data, filename = ps.build_export_zip(pid, sources=sources, pdf=pdf, history=history)
+    return StreamingResponse(
+        iter([data]),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}",
+        },
+    )
 
 
 @app.get("/api/projects/{pid}/paragraphs")

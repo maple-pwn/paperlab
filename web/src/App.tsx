@@ -13,6 +13,7 @@ import AnnotationSidebar from './components/AnnotationSidebar'
 import RevisionPanel from './components/RevisionPanel'
 import DiffView from './components/DiffView'
 import HistoryModal from './components/HistoryModal'
+import ExportModal from './components/ExportModal'
 
 interface Toast {
   type: 'ok' | 'error'
@@ -45,6 +46,7 @@ export default function App() {
   const [compiling, setCompiling] = useState(false)
   const [diffOpen, setDiffOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   const [sourceOpen, setSourceOpen] = useState(true)
   const [toast, setToast] = useState<Toast | null>(null)
 
@@ -325,6 +327,9 @@ export default function App() {
               <button className="ghost-btn" onClick={() => setHistoryOpen(true)}>
                 历史
               </button>
+              <button className="ghost-btn" onClick={() => setExportOpen(true)}>
+                导出
+              </button>
               <button className="ghost-btn" onClick={() => void copyProjectDir()}>
                 复制目录
               </button>
@@ -479,6 +484,15 @@ export default function App() {
             setHistoryOpen(false)
           }}
           onError={(msg) => notify('error', msg)}
+        />
+      )}
+
+      {/* 导出弹窗 */}
+      {exportOpen && pid && project && (
+        <ExportModal
+          pid={pid}
+          projectName={project.name}
+          onClose={() => setExportOpen(false)}
         />
       )}
 

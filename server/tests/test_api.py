@@ -178,3 +178,32 @@ def test_xetex_engine_detection():
 
     (project / "journal.cls").unlink()
     assert _needs_xetex(project, main_tex) is False
+
+
+def test_export_zip():
+    from app import project_store as ps
+
+    pid = test_create_and_list_projects()
+    project = ps.resolve_project(pid)
+    (project / "main.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
+
+    resp = client.get(
+        f"/api/projects/{pid}/export",
+        params={"sources": True, "pdf": True, "history": False},
+    )
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "application/zip"
+    with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
+        names = zf.namelist()
+    assert "main.tex" in names
+    assert "main.pdf" in names
+    assert "EXPORT_INFO.txt" in names
+    assert not any(name.startswith(".git/") for name in names)
+
+    with_history = client.get(
+        f"/api/projects/{pid}/export",
+        params={"sources": True, "pdf": False, "history": True},
+    )
+    with zipfile.ZipFile(io.BytesIO(with_history.content)) as zf:
+        names = zf.namelist()
+    assert any(name.startswith(".git/") for name in names)

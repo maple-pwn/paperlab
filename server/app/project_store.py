@@ -21,6 +21,11 @@ ALLOWED_SOURCE_SUFFIX = {
 }
 # 项目工作区文件（不属于"论文源文件"，不展示给 AI）
 META_FILES = {META_FILE, "annotations.json"}
+# 导出时排除的 LaTeX 中间产物
+EXPORT_EXCLUDE_SUFFIX = {
+    ".aux", ".log", ".out", ".toc", ".fdb_latexmk", ".fls", ".synctex.gz",
+    ".dvi", ".xdv", ".blg", ".bcf", ".run.xml", ".synctex(busy)", ".synctex",
+}
 
 
 class NotFoundError(Exception):
@@ -351,6 +356,64 @@ def upload_archive(pid: str, data: bytes, filename: str) -> dict[str, Any]:
     save_meta(project, meta)
     snapshot(project, f"import: 导入 {filename}")
     return project_info(pid)
+
+
+def build_export_zip(
+    pid: str,
+    sources: bool = True,
+    pdf: bool = True,
+    history: bool = False,
+) -> tuple[bytes, str]:
+    """导出项目为 zip：源文件 / 编译 PDF / git 历史可按需选择。
+
+    返回 (zip 字节, 建议文件名)。
+    """
+    project = resolve_project(pid)
+    meta = load_meta(project)
+    name = meta.get("name", pid)
+    safe_name = re.sub(r"[^\w\u4e00-\u9fff.-]+", "_", name).strip("_") or pid
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for p in sorted(project.rglob("*")):
+            if p.is_dir():
+                continue
+            rel = p.relative_to(project).as_posix()
+            first = rel.split("/", 1)[0]
+            if first == ".paperlab":
+                continue
+            if first == ".git":
+                if history:
+                    zf.write(p, arcname=rel)
+                continue
+            if p.suffix.lower() in EXPORT_EXCLUDE_SUFFIX:
+                continue
+            if p.suffix.lower() == ".pdf":
+                if pdf:
+                    zf.write(p, arcname=rel)
+                continue
+            if sources and (
+                p.suffix.lower() in ALLOWED_SOURCE_SUFFIX
+                or rel in META_FILES
+                or p.name in {"README.md", "latexmkrc", ".latexmkrc"}
+            ):
+                zf.write(p, arcname=rel)
+
+        # 导出说明
+        commits = git_log(project, limit=100)
+        head = commits[0]["id"] if commits else "（无提交）"
+        info = (
+            f"PaperLab 导出\n"
+            f"项目：{name}（{pid}）\n"
+            f"导出时间：{_now()}\n"
+            f"git HEAD：{head}\n"
+            f"提交数：{len(commits)}\n"
+            f"批注数：{len(load_annotations(project))}\n"
+            f"选项：sources={sources}, pdf={pdf}, history={history}\n"
+        )
+        zf.writestr("EXPORT_INFO.txt", info)
+
+    return buf.getvalue(), f"{safe_name}.zip"
 
 
 # ---- 批注（annotations.json，轻量单文件存储） ----
