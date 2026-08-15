@@ -84,11 +84,29 @@ if ! (cd plugin && pnpm run build) >/dev/null 2>&1; then
   die "插件构建失败，请运行：cd plugin && pnpm install && pnpm run build"
 fi
 
-# ---------- 2. 安装插件到 profile（幂等，重复执行无副作用） ----------
+# ---------- 2. 安装插件到 profile（幂等；遇到 pnpm store 漂移会自动修复） ----------
 log "把 dsh-paperlab 安装进 profile「$DSH_PROFILE」…"
-if ! "$DSH" plugin --profile "$DSH_PROFILE" add ./plugin >/dev/null 2>&1; then
-  die "插件安装失败，请手动执行：DSH_HOME=$DSH_HOME make plugin-install"
-fi
+install_plugin() {
+  local tmp
+  tmp="$(mktemp)"
+  if "$DSH" plugin --profile "$DSH_PROFILE" add ./plugin >"$tmp" 2>&1; then
+    rm -f "$tmp"
+    return 0
+  fi
+  warn "插件安装失败（常见原因：不同终端的 pnpm store 不一致），自动清理后重试…"
+  tail -8 "$tmp" >&2 || true
+  rm -f "$tmp"
+  rm -rf "$DSH_HOME/profiles/$DSH_PROFILE/node_modules"
+  if "$DSH" plugin --profile "$DSH_PROFILE" add ./plugin >"$tmp" 2>&1; then
+    log "修复成功，插件已安装"
+    rm -f "$tmp"
+    return 0
+  fi
+  tail -12 "$tmp" >&2 || true
+  rm -f "$tmp"
+  return 1
+}
+install_plugin || die "插件安装失败。手动修复：rm -rf $DSH_HOME/profiles/$DSH_PROFILE/node_modules && make plugin-install"
 
 mkdir -p "$DSH_HOME" "$PAPERLAB_HOME"
 STARTED_PIDS=()

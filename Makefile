@@ -47,7 +47,11 @@ plugin-install: plugin-build
 		echo "  或手动指定：make plugin-install DSH=/完整路径/dsh"; \
 		exit 1; \
 	}
-	$(DSH) plugin --profile $(DSH_PROFILE) add ./plugin
+	$(DSH) plugin --profile $(DSH_PROFILE) add ./plugin || { \
+		echo "首次安装失败，清理 profile 的 node_modules 后重试（pnpm store 漂移）"; \
+		rm -rf "$(DSH_HOME)/profiles/$(DSH_PROFILE)/node_modules"; \
+		$(DSH) plugin --profile $(DSH_PROFILE) add ./plugin; \
+	}
 
 ## 插件工具逻辑单测（无需模型）
 plugin-test: plugin-build
