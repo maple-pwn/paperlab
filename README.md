@@ -72,7 +72,7 @@ cd paperlab
 本仓库根目录即一个符合官方规范的 dsh bundle（`dsh.bundle` + `cordis.patch.yml` + 已构建的 `lib/`），任选一种方式安装：
 
 ```bash
-# npm（发布后）
+# npm
 dsh plugin --profile paperlab add dsh-paperlab
 
 # GitHub（构建产物已提交，无需本地构建）

@@ -52,7 +52,7 @@ Open **http://127.0.0.1:8210** and: create/import a project → compile → sele
 The repository root is an installable dsh bundle (`dsh.bundle` + `cordis.patch.yml` + prebuilt `lib/`):
 
 ```bash
-# npm (once published)
+# npm
 dsh plugin --profile paperlab add dsh-paperlab
 
 # GitHub (built artifacts are committed, no local build needed)

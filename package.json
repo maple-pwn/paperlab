@@ -3,6 +3,11 @@
   "version": "0.1.0",
   "description": "DeepSeek Harness bundle for PaperLab: an Overleaf-style workbench where you annotate a rendered PDF and a dsh agent revises the LaTeX sources.",
   "license": "MIT",
+  "homepage": "https://github.com/maple-pwn/paperlab",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/maple-pwn/paperlab.git"
+  },
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",

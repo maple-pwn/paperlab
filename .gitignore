@@ -28,3 +28,8 @@ web/public/standard_fonts/
 
 # OS
 .DS_Store
+
+# npm 发布缓存与本地 token
+.npm-cache/
+.npm-logs/
+.npm-token
