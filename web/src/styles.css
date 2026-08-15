@@ -238,11 +238,10 @@ button { font-family: inherit; cursor: pointer; }
 .side-tab-body {
   flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
 }
-.side-tab-body > .sidebar { flex: 1 1 auto; min-height: 0; }
-.side-tab-body > .sidebar .ann-list { flex: 1 1 auto; }
+.side-tab-body > .sidebar:only-child { flex: 1 1 auto; min-height: 0; }
+.side-tab-body > .sidebar:not(:last-child) { border-bottom: 1px solid var(--border); flex: 0 0 auto; }
+.side-tab-body > .sidebar .ann-list { flex: 1 1 auto; min-height: 0; }
 .sidebar { display: flex; flex-direction: column; min-height: 0; }
-.sidebar:first-child { border-bottom: 1px solid var(--border); flex: 0 0 auto; }
-.side-col > .sidebar:last-child { flex: 1 1 auto; min-height: 0; }
 .sidebar-head {
   display: flex; align-items: center; gap: 8px; padding: 12px 14px 6px;
 }
