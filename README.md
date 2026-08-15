@@ -1,20 +1,20 @@
 # PaperLab
 
-论文迭代修改工作台：**LaTeX 编译预览 → 段落批注 → DeepSeek Harness AI 改写 → git diff 审阅 → 再迭代**。
+Overleaf 式论文迭代修改工作台：**左侧 LaTeX 源码 → 中间 PDF 实时预览 → 选中文字批注 → DeepSeek Harness AI 改写 → git diff 审阅 → 再迭代**。
 
 PaperLab 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的插件生态项目，由三部分组成：
 
 | 部分 | 技术 | 作用 |
 |------|------|------|
-| `web/` | React + Vite | 论文 HTML 预览、段落级实时批注、修订面板、diff 审阅 |
-| `server/` | FastAPI | 项目管理、LaTeX 编译（latexmk/pandoc 降级链）、批注存储、git 版本历史 |
+| `web/` | React + Vite + PDF.js | Overleaf 式三栏界面：源码编辑、PDF 预览、选中文字批注、diff 审阅 |
+| `server/` | FastAPI | 项目管理、LaTeX 编译（自动识别 XeLaTeX/latexmkrc）、批注存储、git 版本历史 |
 | `plugin/` | DeepSeek Harness bundle | 给 dsh agent 注册论文修改专用工具 + 内嵌 HTTP 修订触发端点 |
 
 ```
-main.tex ──latexmk/pandoc──▶ HTML 预览 ──点击段落──▶ 批注
-   ▲                                                    │
-   │                                           点击「AI 修改」
-   │                                                    ▼
+main.tex ──XeLaTeX/latexmk──▶ PDF 预览 ──选中文字──▶ 批注（页面+矩形高亮）
+   ▲                                                      │
+   │                                             点击「AI 修改」
+   │                                                      ▼
    └──── 重新编译 ◀── git 提交 ◀── dsh agent 改写 tex ◀── DeepSeek Harness
 ```
 

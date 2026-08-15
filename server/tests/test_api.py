@@ -86,6 +86,40 @@ def test_annotation_crud():
     assert deleted.status_code == 204
 
 
+def test_pdf_annotation_and_endpoint():
+    from app import project_store as ps
+
+    pid = test_create_and_list_projects()
+    project = ps.resolve_project(pid)
+
+    # 尚未编译时 PDF 端点应返回 409
+    missing = client.get(f"/api/projects/{pid}/pdf")
+    assert missing.status_code == 409
+
+    # 伪造一个最小 PDF 文件，验证端点能正确返回
+    pdf = project / "main.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n%%EOF\n")
+    resp = client.get(f"/api/projects/{pid}/pdf")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "application/pdf"
+
+    # PDF 批注：page + rect 形式
+    created = client.post(
+        f"/api/projects/{pid}/annotations",
+        json={
+            "pid": "page-1",
+            "page": 1,
+            "rect": [0.1, 0.2, 0.3, 0.04],
+            "excerpt": "被选中的论文文字",
+            "comment": "请润色这一句",
+            "kind": "suggestion",
+        },
+    )
+    assert created.status_code == 201, created.text
+    ann = created.json()
+    assert ann["page"] == 1 and ann["rect"] == [0.1, 0.2, 0.3, 0.04]
+
+
 def test_revision_flow_plugin_offline():
     pid = test_create_and_list_projects()
     resp = client.post(

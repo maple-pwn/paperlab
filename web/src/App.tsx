@@ -6,37 +6,46 @@ import type {
   ProjectInfo,
   RevisionStatus,
   RevisionsData,
-  SelectedParagraph,
 } from './types'
-import PreviewPane from './components/PreviewPane'
+import PdfPreview, { type PdfSelection } from './components/PdfPreview'
+import SourcePane from './components/SourcePane'
 import AnnotationSidebar from './components/AnnotationSidebar'
 import RevisionPanel from './components/RevisionPanel'
 import DiffView from './components/DiffView'
-import SourceModal from './components/SourceModal'
+import HistoryModal from './components/HistoryModal'
 
 interface Toast {
   type: 'ok' | 'error'
   text: string
 }
 
+interface SelectedText {
+  pid?: string
+  page?: number
+  excerpt: string
+  rect?: [number, number, number, number]
+  x: number
+  y: number
+}
+
 export default function App() {
   const [projects, setProjects] = useState<ProjectInfo[]>([])
   const [pid, setPid] = useState<string | null>(null)
   const [project, setProject] = useState<ProjectInfo | null>(null)
-  const [previewHtml, setPreviewHtml] = useState('')
   const [annotations, setAnnotations] = useState<Annotation[]>([])
   const [revisions, setRevisions] = useState<RevisionsData | null>(null)
   const [revisionStatus, setRevisionStatus] = useState<RevisionStatus | null>(null)
   const [revisionRunning, setRevisionRunning] = useState(false)
   const [pluginReachable, setPluginReachable] = useState(false)
 
-  const [selected, setSelected] = useState<SelectedParagraph | null>(null)
+  const [selected, setSelected] = useState<SelectedText | null>(null)
   const [draftComment, setDraftComment] = useState('')
   const [draftKind, setDraftKind] = useState<AnnotationKind>('suggestion')
 
   const [compiling, setCompiling] = useState(false)
   const [diffOpen, setDiffOpen] = useState(false)
-  const [sourceModal, setSourceModal] = useState<{ path: string; content: string } | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [sourceOpen, setSourceOpen] = useState(true)
   const [toast, setToast] = useState<Toast | null>(null)
 
   const toastTimer = useRef<number | null>(null)
@@ -64,41 +73,29 @@ export default function App() {
     }
   }, [])
 
-  const refreshAll = useCallback(
-    async (p: string) => {
-      const [proj, anns, revs] = await Promise.all([
-        api.getProject(p),
-        api.listAnnotations(p),
-        api.revisions(p),
-      ])
-      setProject(proj)
-      setAnnotations(anns)
-      setRevisions(revs)
-      try {
-        setPreviewHtml(await api.fetchPreview(p))
-      } catch (err) {
-        // 尚未编译时后端返回 409，保留占位提示
-        if (!(err instanceof Error && err.message.includes('尚未编译'))) {
-          console.warn(err)
-        }
-      }
-      try {
-        const status = await api.latestRevision(p)
-        setRevisionStatus(status)
-        setRevisionRunning(status.status === 'running' || proj.revisionRunning)
-      } catch {
-        /* 忽略 */
-      }
-    },
-    [],
-  )
+  const refreshAll = useCallback(async (p: string) => {
+    const [proj, anns, revs] = await Promise.all([
+      api.getProject(p),
+      api.listAnnotations(p),
+      api.revisions(p),
+    ])
+    setProject(proj)
+    setAnnotations(anns)
+    setRevisions(revs)
+    try {
+      const status = await api.latestRevision(p)
+      setRevisionStatus(status)
+      setRevisionRunning(status.status === 'running' || proj.revisionRunning)
+    } catch {
+      /* 忽略 */
+    }
+  }, [])
 
   const selectProject = useCallback(
     async (p: string) => {
       setPid(p)
       setSelected(null)
       setDiffOpen(false)
-      setPreviewHtml('')
       try {
         await refreshAll(p)
       } catch (err) {
@@ -172,8 +169,8 @@ export default function App() {
       notify(
         result.ok ? 'ok' : 'error',
         result.ok
-          ? `编译成功（${result.pdfTool}+${result.htmlTool}），共 ${result.paragraphCount} 个可批注段落。`
-          : `PDF 编译失败（预览已降级为 ${result.htmlTool}）：${result.log.slice(-300)}`,
+          ? `编译成功（${result.pdfTool}），PDF 预览已更新。`
+          : `编译失败：${result.log.slice(-500)}`,
       )
     } catch (err) {
       notify('error', err instanceof Error ? err.message : String(err))
@@ -208,7 +205,9 @@ export default function App() {
     if (!pid || !selected || !draftComment.trim()) return
     try {
       await api.createAnnotation(pid, {
-        pid: selected.pid,
+        pid: selected.pid ?? '',
+        page: selected.page,
+        rect: selected.rect,
         excerpt: selected.excerpt,
         comment: draftComment.trim(),
         kind: draftKind,
@@ -216,7 +215,7 @@ export default function App() {
       setAnnotations(await api.listAnnotations(pid))
       setSelected(null)
       setDraftComment('')
-      notify('ok', '批注已创建。')
+      notify('ok', '批注已创建，已高亮到 PDF 对应位置。')
     } catch (err) {
       notify('error', err instanceof Error ? err.message : String(err))
     }
@@ -243,9 +242,29 @@ export default function App() {
   }
 
   const jumpToAnnotation = (ann: Annotation) => {
-    setSelected({ pid: ann.pid, excerpt: ann.excerpt, x: 0, y: 0 })
-    const el = document.querySelector(`[data-pid="${CSS.escape(ann.pid)}"]`)
-    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    if (ann.page != null) {
+      document
+        .querySelector(`[data-page="${ann.page}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return
+    }
+    if (ann.pid) {
+      document
+        .querySelector(`[data-pid="${CSS.escape(ann.pid)}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }
+
+  const handlePdfSelect = (sel: PdfSelection) => {
+    setSelected({
+      pid: `page-${sel.page}`,
+      page: sel.page,
+      excerpt: sel.excerpt,
+      rect: sel.rect,
+      x: sel.x,
+      y: sel.y,
+    })
+    setDraftComment('')
   }
 
   const startRevision = async (instruction: string) => {
@@ -260,22 +279,10 @@ export default function App() {
     }
   }
 
-  const openSource = async () => {
-    if (!pid || !project) return
-    try {
-      const { content } = await api.readFile(pid, project.mainTex)
-      setSourceModal({ path: project.mainTex, content })
-    } catch (err) {
-      notify('error', err instanceof Error ? err.message : String(err))
-    }
-  }
-
-  const saveSource = async (content: string) => {
-    if (!pid || !sourceModal) return
-    await api.writeFile(pid, sourceModal.path, content)
-    await refreshAll(pid)
-    notify('ok', '源文件已保存，可重新编译预览。')
-  }
+  const pdfUrl =
+    pid && project?.lastCompiled
+      ? `/api/projects/${pid}/pdf?t=${encodeURIComponent(project.lastCompiled)}`
+      : ''
 
   return (
     <div className="app">
@@ -284,7 +291,7 @@ export default function App() {
           <span className="brand-mark">¶</span>
           <div>
             <h1>PaperLab</h1>
-            <p className="brand-sub">论文迭代修改工作台</p>
+            <p className="brand-sub">Overleaf 式论文迭代修改工作台</p>
           </div>
         </div>
 
@@ -306,14 +313,20 @@ export default function App() {
           </button>
           {project && (
             <>
-              <button className="ghost-btn" onClick={() => void openSource()}>
-                编辑源码
+              <button
+                className={`ghost-btn ${sourceOpen ? 'active' : ''}`}
+                onClick={() => setSourceOpen((v) => !v)}
+              >
+                源码
               </button>
               <button className="ghost-btn" onClick={() => fileInputRef.current?.click()}>
                 导入论文(zip)
               </button>
+              <button className="ghost-btn" onClick={() => setHistoryOpen(true)}>
+                历史
+              </button>
               <button className="ghost-btn" onClick={() => void copyProjectDir()}>
-                复制项目目录
+                复制目录
               </button>
               <input
                 ref={fileInputRef}
@@ -327,7 +340,7 @@ export default function App() {
                 }}
               />
               <button className="primary-btn" disabled={compiling} onClick={() => void compile()}>
-                {compiling ? '编译中…' : '编译预览'}
+                {compiling ? '编译中…' : '编译'}
               </button>
             </>
           )}
@@ -339,34 +352,44 @@ export default function App() {
       </header>
 
       <main className="workspace">
+        {sourceOpen && project && pid && (
+          <SourcePane
+            pid={pid}
+            files={project.files}
+            mainTex={project.mainTex}
+            onSaved={async () => {
+              await refreshAll(pid)
+              notify('ok', '源码已保存，可点击「编译」更新 PDF。')
+            }}
+            onError={(msg) => notify('error', msg)}
+            onCollapse={() => setSourceOpen(false)}
+          />
+        )}
+
         <section className="preview-col">
-          {previewHtml ? (
-            <PreviewPane
-              html={previewHtml}
+          {pdfUrl ? (
+            <PdfPreview
+              key={`${pid}-${project?.lastCompiled}`}
+              pdfUrl={pdfUrl}
               annotations={annotations}
-              selectedPid={selected?.pid ?? null}
-              onSelectParagraph={(p, excerpt, x, y) => {
-                setSelected({ pid: p, excerpt, x, y })
-                setDraftComment('')
-              }}
+              onSelect={handlePdfSelect}
+              onHighlightClick={(ann) => jumpToAnnotation(ann)}
             />
           ) : (
             <div className="empty-preview">
               <div className="empty-icon">📄</div>
               <p>
                 {project?.lastCompiled
-                  ? '预览加载中…'
-                  : '还没有可用的预览。点击右上角「编译预览」生成论文 HTML。'}
+                  ? 'PDF 加载中…'
+                  : '还没有编译出 PDF。点击右上角「编译」生成论文预览。'}
               </p>
               <p className="empty-path">
-                也可以不用 zip：点「复制项目目录」，把你的 .tex/.bib 文件直接拷进该项目目录。
+                在 PDF 上选中任意文字即可批注；左侧是 LaTeX 源码编辑器。
                 {project?.dir && <code>{project.dir}</code>}
               </p>
-              {project?.lastCompiled && (
-                <button className="primary-btn" onClick={() => void compile()}>
-                  重新编译
-                </button>
-              )}
+              <button className="primary-btn" onClick={() => void compile()}>
+                立即编译
+              </button>
             </div>
           )}
         </section>
@@ -389,11 +412,11 @@ export default function App() {
         </aside>
       </main>
 
-      {/* 批注弹窗 */}
+      {/* 批注弹窗（PDF 选中文字后出现） */}
       {selected && selected.x > 0 && (
         <div className="annotation-popover" style={{ left: selected.x + 14, top: selected.y + 8 }}>
           <div className="popover-head">
-            <b>{selected.pid}</b>
+            <b>{selected.page != null ? `第 ${selected.page} 页` : selected.pid}</b>
             <select value={draftKind} onChange={(e) => setDraftKind(e.target.value as AnnotationKind)}>
               <option value="suggestion">建议</option>
               <option value="issue">问题</option>
@@ -444,13 +467,17 @@ export default function App() {
         </div>
       )}
 
-      {/* 源码编辑弹窗 */}
-      {sourceModal && (
-        <SourceModal
-          path={sourceModal.path}
-          initialContent={sourceModal.content}
-          onSave={saveSource}
-          onClose={() => setSourceModal(null)}
+      {/* 历史弹窗 */}
+      {historyOpen && pid && (
+        <HistoryModal
+          pid={pid}
+          commits={revisions?.commits ?? []}
+          onClose={() => setHistoryOpen(false)}
+          onChanged={async () => {
+            await refreshAll(pid)
+            setHistoryOpen(false)
+          }}
+          onError={(msg) => notify('error', msg)}
         />
       )}
 

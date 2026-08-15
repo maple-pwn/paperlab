@@ -28,7 +28,9 @@ export default function AnnotationSidebar({
     <div key={ann.id} className={`ann-item ${ann.status}`}>
       <div className="ann-meta">
         <span className={`kind-tag ${ann.kind}`}>{KIND_LABEL[ann.kind] ?? ann.kind}</span>
-        <span className="ann-pid">{ann.pid}</span>
+        <span className="ann-pid">
+          {ann.page != null ? `第 ${ann.page} 页` : ann.pid}
+        </span>
         {ann.reanchored && <span className="reanchored-tag">已重定位</span>}
       </div>
       <blockquote className="ann-excerpt">{ann.excerpt || '（无摘录）'}</blockquote>

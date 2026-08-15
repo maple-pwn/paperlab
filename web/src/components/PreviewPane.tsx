@@ -19,7 +19,7 @@ export default function PreviewPane({ html, annotations, selectedPid, onSelectPa
       el.classList.remove('pl-annotated', 'pl-selected')
     })
     for (const ann of annotations) {
-      if (ann.status !== 'open') continue
+      if (ann.status !== 'open' || !ann.pid) continue
       const el = container.querySelector(`[data-pid="${CSS.escape(ann.pid)}"]`)
       el?.classList.add('pl-annotated')
     }

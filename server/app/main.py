@@ -14,7 +14,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -43,10 +43,13 @@ class SaveFileRequest(BaseModel):
 
 
 class AnnotationCreate(BaseModel):
-    pid: str
+    # pid 兼容旧的 HTML 段落锚点；PDF 批注用 page+rect
+    pid: str = ""
     excerpt: str = ""
     comment: str = Field(min_length=1, max_length=4000)
     kind: str = "suggestion"  # suggestion | issue | question
+    page: int | None = None
+    rect: list[float] | None = None  # [left, top, width, height]，相对页面尺寸 0~1
 
 
 class AnnotationPatch(BaseModel):
@@ -55,6 +58,8 @@ class AnnotationPatch(BaseModel):
     comment: str | None = Field(default=None, max_length=4000)
     kind: str | None = None
     status: str | None = None  # open | resolved
+    page: int | None = None
+    rect: list[float] | None = None
 
 
 class RevisionRequest(BaseModel):
@@ -128,6 +133,23 @@ def preview(pid: str) -> PlainTextResponse:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+@app.get("/api/projects/{pid}/pdf")
+def project_pdf(pid: str) -> FileResponse:
+    """返回编译好的 PDF（Overleaf 式预览用）。"""
+    project = ps.resolve_project(pid)
+    meta = ps.load_meta(project)
+    main_tex = meta.get("mainTex") or "main.tex"
+    pdf = project / Path(main_tex).with_suffix(".pdf")
+    if not pdf.exists():
+        raise HTTPException(status_code=409, detail="尚未编译出 PDF，请先点击「编译」")
+    return FileResponse(
+        pdf,
+        media_type="application/pdf",
+        filename=f"{pid}.pdf",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @app.get("/api/projects/{pid}/paragraphs")
 def paragraphs(pid: str) -> list[dict[str, str]]:
     return compile_service.preview_paragraphs(pid)
@@ -155,6 +177,9 @@ def create_annotation(pid: str, req: AnnotationCreate) -> dict[str, Any]:
         "createdAt": ps.now(),
         "resolvedIn": None,
     }
+    if req.page is not None:
+        ann["page"] = req.page
+        ann["rect"] = req.rect or [0.0, 0.0, 0.0, 0.0]
     anns.append(ann)
     ps.save_annotations(project, anns)
     return ann

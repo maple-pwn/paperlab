@@ -92,7 +92,14 @@ export const api = {
     request<import('./types').Annotation[]>(`/projects/${pid}/annotations`),
   createAnnotation: (
     pid: string,
-    payload: { pid: string; excerpt: string; comment: string; kind: string },
+    payload: {
+      pid: string
+      excerpt: string
+      comment: string
+      kind: string
+      page?: number
+      rect?: number[]
+    },
   ) =>
     request<import('./types').Annotation>(`/projects/${pid}/annotations`, {
       method: 'POST',

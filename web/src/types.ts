@@ -17,7 +17,7 @@ export type AnnotationKind = 'suggestion' | 'issue' | 'question'
 
 export interface Annotation {
   id: string
-  pid: string
+  pid?: string
   excerpt: string
   comment: string
   kind: AnnotationKind
@@ -26,6 +26,8 @@ export interface Annotation {
   resolvedIn?: string | null
   resolvedAt?: string | null
   reanchored?: boolean
+  page?: number
+  rect?: [number, number, number, number]
 }
 
 export interface Paragraph {
