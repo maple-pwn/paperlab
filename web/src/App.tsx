@@ -516,17 +516,14 @@ export default function App() {
               />
             )}
             {sideTab === 'revision' && (
-              <>
-                <RevisionPanel
-                  running={revisionRunning}
-                  latestResult={revisionStatus?.result ?? revisions?.latestResult ?? null}
-                  pluginReachable={pluginReachable}
-                  showTitle={false}
-                  onStart={startRevision}
-                  onShowDiff={() => setDiffOpen(true)}
-                />
-                <RevisionTrace pid={pid} running={revisionRunning} />
-              </>
+              <RevisionPanel
+                running={revisionRunning}
+                latestResult={revisionStatus?.result ?? revisions?.latestResult ?? null}
+                pluginReachable={pluginReachable}
+                showTitle={false}
+                onStart={startRevision}
+                onShowDiff={() => setDiffOpen(true)}
+              />
             )}
             {sideTab === 'settings' && (
               <ModelSettingsPanel
@@ -541,6 +538,8 @@ export default function App() {
               />
             )}
           </div>
+
+          <RevisionTrace pid={pid} running={revisionRunning} compact={sideTab === 'revision'} />
         </aside>
       </main>
 

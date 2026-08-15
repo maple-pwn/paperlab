@@ -334,6 +334,76 @@ button { font-family: inherit; cursor: pointer; }
   font-size: 11.5px; white-space: pre-wrap; word-break: break-word;
   max-height: 120px; overflow: auto;
 }
+.trace-expand { margin-left: auto; }
+
+/* ---------- AI 执行轨迹 · 大视图 ---------- */
+.trace-backdrop { z-index: 80; }
+.trace-modal { width: min(1160px, 94vw); height: min(760px, 86vh); }
+.trace-modal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px; border-bottom: 1px solid var(--border); flex: 0 0 auto;
+}
+.trace-modal-title { display: flex; align-items: center; gap: 10px; }
+.trace-modal-title h3 { margin: 0; font-size: 16px; }
+.trace-elapsed {
+  font-size: 12px; color: var(--accent); font-family: ui-monospace, monospace;
+  padding: 2px 8px; background: #e7f1fb; border-radius: 999px;
+}
+.trace-modal-actions { display: flex; align-items: center; gap: 10px; }
+.trace-live-tag {
+  font-size: 11px; color: var(--danger); border: 1px solid var(--danger);
+  padding: 1px 8px; border-radius: 999px; animation: live-pulse 1.6s infinite;
+}
+@keyframes live-pulse { 50% { opacity: .35; } }
+.trace-modal-grid {
+  flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr 1fr;
+}
+.trace-modal-col { display: flex; flex-direction: column; min-height: 0; }
+.trace-modal-col.thinking { border-right: 1px solid var(--border); background: #1e2530; }
+.trace-modal-col.actions { background: #f8f9fa; }
+.trace-col-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  padding: 10px 14px 8px; flex: 0 0 auto;
+}
+.trace-col-head h4 { margin: 0; font-size: 13.5px; }
+.trace-modal-col.thinking .trace-col-head h4 { color: #e6edf3; }
+.trace-col-count { font-size: 11.5px; color: var(--muted); }
+.trace-modal-col.thinking .trace-col-count { color: #8b98a9; }
+.trace-thinking-big {
+  flex: 1 1 auto; min-height: 0; margin: 0 14px 14px; padding: 14px 16px;
+  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08);
+  border-radius: 10px; color: #dbe4ee; font-size: 13.5px; line-height: 1.85;
+  white-space: pre-wrap; word-break: break-word; overflow: auto;
+  font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', ui-monospace, monospace;
+}
+.trace-tools-big {
+  flex: 0 0 auto; max-height: 42%; min-height: 0; overflow: auto;
+  display: flex; flex-direction: column; gap: 8px; padding: 0 14px 8px;
+}
+.trace-tool-card {
+  background: #fff; border: 1px solid var(--border); border-left: 3px solid var(--warn);
+  border-radius: 8px; padding: 9px 12px;
+}
+.trace-tool-card.ok { border-left-color: var(--ok); background: #f0faf1; }
+.trace-tool-card.fail { border-left-color: var(--danger); background: #fff5f5; }
+.trace-tool-card-top { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.trace-tool-time { margin-left: auto; font-size: 11px; color: var(--muted); }
+.trace-tool-args {
+  display: block; margin-top: 6px; padding: 6px 8px; background: #f1f3f5;
+  border-radius: 6px; font-size: 11.5px; color: var(--muted);
+  white-space: pre-wrap; word-break: break-all;
+}
+.trace-output-big {
+  flex: 1 1 auto; min-height: 0; margin: 0 14px 14px; padding: 12px 14px;
+  background: #0f172a; border-radius: 10px; color: #e2e8f0; font-size: 13px;
+  line-height: 1.75; white-space: pre-wrap; word-break: break-word; overflow: auto;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+.trace-modal-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 18px; border-top: 1px solid var(--border); flex: 0 0 auto;
+}
+.trace-modal-foot span { font-size: 11.5px; color: var(--muted); }
 
 /* ---------- 模型与编排设置 ---------- */
 .model-settings {
