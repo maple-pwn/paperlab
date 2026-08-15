@@ -338,6 +338,25 @@ button { font-family: inherit; cursor: pointer; }
 .annotation-popover textarea:focus { outline: none; border-color: var(--accent); }
 .popover-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 
+/* ---------- 定位浮窗（修改前原文，红色） ---------- */
+.locate-bubble {
+  position: fixed; z-index: 70; width: 340px; background: #fff5f5;
+  border: 1px solid #f1a9a9; border-left: 4px solid var(--danger);
+  border-radius: 10px; box-shadow: var(--shadow); padding: 10px 12px;
+}
+.locate-bubble-head {
+  display: flex; align-items: center; justify-content: space-between;
+  color: #b02525; font-size: 13px; margin-bottom: 6px;
+}
+.locate-bubble-excerpt {
+  background: #ffe9e9; border-radius: 6px; padding: 8px 10px;
+  font-size: 13px; line-height: 1.7; max-height: 140px; overflow: auto;
+  color: #7f1d1d; white-space: pre-wrap; word-break: break-word;
+}
+.locate-bubble-comment {
+  margin-top: 8px; font-size: 12px; color: var(--text); line-height: 1.6;
+}
+
 /* ---------- 弹窗 ---------- */
 .modal-backdrop {
   position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 50;

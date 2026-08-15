@@ -19,7 +19,7 @@ interface Props {
   pdfUrl: string
   annotations: Annotation[]
   onSelect: (selection: PdfSelection) => void
-  onHighlightClick: (ann: Annotation) => void
+  onHighlightClick: (ann: Annotation, event: MouseEvent) => void
 }
 
 interface PageRef {
@@ -204,7 +204,7 @@ export default function PdfPreview({ pid, pdfUrl, annotations, onSelect, onHighl
       el.title = ann.comment
       el.addEventListener('click', (e) => {
         e.stopPropagation()
-        onHighlightClick(ann)
+        onHighlightClick(ann, e)
       })
       wrap.appendChild(el)
     }

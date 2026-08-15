@@ -11,7 +11,7 @@ interface Props {
   onResolve: (ann: Annotation) => void
   onReopen: (ann: Annotation) => void
   onDelete: (ann: Annotation) => void
-  onJump: (ann: Annotation) => void
+  onJump: (ann: Annotation, event: React.MouseEvent) => void
 }
 
 export default function AnnotationSidebar({
@@ -36,7 +36,7 @@ export default function AnnotationSidebar({
       <blockquote className="ann-excerpt">{ann.excerpt || '（无摘录）'}</blockquote>
       <p className="ann-comment">{ann.comment}</p>
       <div className="ann-actions">
-        <button className="link-btn" onClick={() => onJump(ann)}>定位</button>
+        <button className="link-btn" onClick={(e) => onJump(ann, e)}>定位</button>
         {ann.status === 'open' ? (
           <button className="link-btn" onClick={() => onResolve(ann)}>已解决</button>
         ) : (

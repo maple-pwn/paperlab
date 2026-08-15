@@ -41,6 +41,11 @@ export default function App() {
   const [pluginReachable, setPluginReachable] = useState(false)
 
   const [selected, setSelected] = useState<SelectedText | null>(null)
+  const [locateBubble, setLocateBubble] = useState<{
+    ann: Annotation
+    x: number
+    y: number
+  } | null>(null)
   const [draftComment, setDraftComment] = useState('')
   const [draftKind, setDraftKind] = useState<AnnotationKind>('suggestion')
 
@@ -165,22 +170,40 @@ export default function App() {
     }
   }
 
-  const compile = async () => {
+  const compilingRef = useRef(false)
+  const pendingCompileRef = useRef(false)
+
+  const compile = async (opts?: { silent?: boolean }) => {
     if (!pid) return
+    if (compilingRef.current) {
+      // 正在编译：记住还有一次待编译（自动保存触发的排队）
+      pendingCompileRef.current = true
+      return
+    }
+    compilingRef.current = true
     setCompiling(true)
     try {
       const result = await api.compile(pid)
       await refreshAll(pid)
-      notify(
-        result.ok ? 'ok' : 'error',
-        result.ok
-          ? `编译成功（${result.pdfTool}），PDF 预览已更新。`
-          : `编译失败：${result.log.slice(-500)}`,
-      )
+      if (opts?.silent) {
+        if (!result.ok) notify('error', `自动编译失败：${result.log.slice(-500)}`)
+      } else {
+        notify(
+          result.ok ? 'ok' : 'error',
+          result.ok
+            ? `编译成功（${result.pdfTool}），PDF 预览已更新。`
+            : `编译失败：${result.log.slice(-500)}`,
+        )
+      }
     } catch (err) {
       notify('error', err instanceof Error ? err.message : String(err))
     } finally {
+      compilingRef.current = false
       setCompiling(false)
+      if (pendingCompileRef.current) {
+        pendingCompileRef.current = false
+        void compile({ silent: true })
+      }
     }
   }
 
@@ -271,17 +294,25 @@ export default function App() {
     }
   }
 
-  const jumpToAnnotation = (ann: Annotation) => {
+  const jumpToAnnotation = (
+    ann: Annotation,
+    point?: { clientX: number; clientY: number },
+  ) => {
     if (ann.page != null) {
       document
         .querySelector(`[data-page="${ann.page}"]`)
         ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      return
-    }
-    if (ann.pid) {
+    } else if (ann.pid) {
       document
         .querySelector(`[data-pid="${CSS.escape(ann.pid)}"]`)
         ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+    // 红色浮窗：展示修改前选中的原文，便于与当前 PDF 文字对比
+    if (point) {
+      const width = 340
+      const left = Math.max(12, Math.min(point.clientX - width / 2, window.innerWidth - width - 12))
+      const top = Math.max(12, Math.min(point.clientY + 14, window.innerHeight - 220))
+      setLocateBubble({ ann, x: left, y: top })
     }
   }
 
@@ -395,7 +426,8 @@ export default function App() {
               width={sourceWidth}
               onSaved={async (silent: boolean) => {
                 await refreshAll(pid)
-                if (!silent) notify('ok', '源码已写入本地文件。')
+                if (!silent) notify('ok', '源码已写入本地文件，正在自动编译…')
+                void compile({ silent: true })
               }}
               onError={(msg) => notify('error', msg)}
               onCollapse={() => setSourceOpen(false)}
@@ -416,7 +448,9 @@ export default function App() {
               pdfUrl={pdfUrl}
               annotations={annotations}
               onSelect={handlePdfSelect}
-              onHighlightClick={(ann) => jumpToAnnotation(ann)}
+              onHighlightClick={(ann, e) =>
+                jumpToAnnotation(ann, { clientX: e.clientX, clientY: e.clientY })
+              }
             />
           ) : (
             <div className="empty-preview">
@@ -490,6 +524,30 @@ export default function App() {
             >
               保存批注
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* 定位浮窗：红色展示修改前原文，与当前 PDF 对比 */}
+      {locateBubble && (
+        <div
+          className="locate-bubble"
+          style={{ left: locateBubble.x, top: locateBubble.y }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="locate-bubble-head">
+            <b>
+              修改前原文
+              {locateBubble.ann.page != null && `（第 ${locateBubble.ann.page} 页）`}
+            </b>
+            <button className="icon-btn" onClick={() => setLocateBubble(null)}>×</button>
+          </div>
+          <div className="locate-bubble-excerpt">
+            {locateBubble.ann.excerpt || '（创建批注时未保存原文摘录）'}
+          </div>
+          <div className="locate-bubble-comment">
+            <b>批注：</b>
+            {locateBubble.ann.comment}
           </div>
         </div>
       )}
