@@ -362,9 +362,10 @@ export default function App() {
             pid={pid}
             files={project.files}
             mainTex={project.mainTex}
-            onSaved={async () => {
+            projectDir={project.dir}
+            onSaved={async (silent: boolean) => {
               await refreshAll(pid)
-              notify('ok', '源码已保存，可点击「编译」更新 PDF。')
+              if (!silent) notify('ok', '源码已写入本地文件。')
             }}
             onError={(msg) => notify('error', msg)}
             onCollapse={() => setSourceOpen(false)}

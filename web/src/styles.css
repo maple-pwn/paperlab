@@ -89,9 +89,13 @@ button { font-family: inherit; cursor: pointer; }
   border-right: 1px solid var(--border); background: var(--panel); min-height: 0;
 }
 .source-pane-head {
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; align-items: center; gap: 8px;
   padding: 10px 12px 6px; font-size: 14px;
 }
+.source-status { flex: 1 1 auto; font-size: 11px; color: var(--muted); text-align: right; }
+.source-status.saving { color: var(--warn); }
+.source-status.saved { color: var(--ok); }
+.source-status.dirty { color: var(--danger); }
 .file-list {
   display: flex; gap: 6px; padding: 4px 10px; overflow-x: auto; border-bottom: 1px solid var(--border);
 }
