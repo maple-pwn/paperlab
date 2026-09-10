@@ -67,6 +67,11 @@ cd paperlab
 `start.sh` 自动：装依赖 → 构建 → 安装插件到 dsh profile → 启动 dsh → 启动工作台。
 浏览器打开 **http://127.0.0.1:8210**。
 
+> 🪟 **Windows**：`start.sh` 需要 bash。如果 DeepSeek Harness 已经在运行（例如 DSH Desktop 里已经加载了
+> `dsh-paperlab` 插件），直接双击仓库根目录的 **`start-workbench.cmd`** 即可——它只启动工作台（FastAPI），
+> 复用插件已经监听的触发端点（默认 `127.0.0.1:3923`），环境变量与 `start.sh` 一致（`.env` / `SERVER_PORT` /
+> `PLUGIN_PORT` / `PAPERLAB_DSH_URL` / `PAPERLAB_HOME`）。首次使用需先备好 `.venv` 和 `web\dist`（脚本会提示）。
+
 > 🔑 **模型凭据属于 dsh**：在 dsh Web UI（http://127.0.0.1:3080）「模型」页配置即可，PaperLab 不接触任何 API key。
 
 ## 📦 安装插件

@@ -60,6 +60,8 @@ cd paperlab
 
 Open **http://127.0.0.1:8210**.
 
+> 🪟 **Windows**: `start.sh` needs bash. When DeepSeek Harness is already running — for example inside DSH Desktop with `dsh-paperlab` loaded — double-click **`start-workbench.cmd`** in the repository root instead: it starts only the workbench and reuses the plugin's already-listening trigger endpoint (default `127.0.0.1:3923`). It honours the same `.env` / `SERVER_PORT` / `PLUGIN_PORT` / `PAPERLAB_DSH_URL` / `PAPERLAB_HOME` knobs as `start.sh`, and tells you if `.venv` or `web\dist` is missing.
+
 > 🔑 **Credentials belong to dsh**: configure them on the Models page of the dsh Web UI (http://127.0.0.1:3080). PaperLab never touches your API keys.
 
 ## 📦 Installing the plugin
