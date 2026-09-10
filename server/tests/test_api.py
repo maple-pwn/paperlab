@@ -45,7 +45,7 @@ def test_compile_fallback_without_latex():
     result = resp.json()
     # 本机可能没有 LaTeX，但 HTML 兜底链必须产出可批注段落
     assert result["paragraphCount"] >= 1
-    assert result["htmlTool"] in {"pandoc", "make4ht", "htlatex", "pdftotext", "source"}
+    assert result["htmlTool"] in {"pandoc", "make4ht", "htlatex", "htxelatex", "pdftotext", "source"}
 
     preview = client.get(f"/api/projects/{pid}/preview")
     assert preview.status_code == 200
@@ -169,8 +169,17 @@ def test_xetex_engine_detection():
     project = ps.resolve_project(pid)
     main_tex = "main.tex"
 
+    # 自带示例模板是中文文档（ctex + fontspec），必须走 XeLaTeX ——
+    # 用 pdflatex 会在第一个汉字处报 "Unicode character … not set up"。
+    assert _needs_xetex(project, main_tex) is True
+
+    (project / main_tex).write_text(
+        "\\documentclass{article}\n\\begin{document}hello\\end{document}\n",
+        encoding="utf-8",
+    )
     assert _needs_xetex(project, main_tex) is False
 
+    # 期刊模板把 ctex/xeCJK 放在 .cls 里，也要能被识别
     (project / "journal.cls").write_text(
         "\\LoadClass{ctexart}\n\\RequirePackage{xeCJK}\n", encoding="utf-8"
     )
@@ -178,6 +187,25 @@ def test_xetex_engine_detection():
 
     (project / "journal.cls").unlink()
     assert _needs_xetex(project, main_tex) is False
+
+
+def test_delete_project():
+    pid = test_create_and_list_projects()
+    deleted = client.delete(f"/api/projects/{pid}")
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json() == {
+        "id": pid,
+        "name": "测试论文",
+        "dir": deleted.json()["dir"],
+        "deleted": True,
+    }
+
+    # 目录随之消失：单项目查询与再次删除都应当 404
+    assert client.get(f"/api/projects/{pid}").status_code == 404
+    assert client.delete(f"/api/projects/{pid}").status_code == 404
+    assert not any(p["id"] == pid for p in client.get("/api/projects").json())
+    # 非法 id（目录穿越）一律拒绝
+    assert client.delete("/api/projects/bad%20id").status_code == 409
 
 
 def test_project_ai_preset():

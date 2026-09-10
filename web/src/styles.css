@@ -82,6 +82,10 @@ button { font-family: inherit; cursor: pointer; }
   background: var(--bg);
 }
 .ghost-btn.active { background: #e7f1fb; color: var(--accent-dark); }
+.ghost-btn.danger { color: var(--danger); }
+.ghost-btn.danger:hover:not(:disabled) { background: #fff5f5; }
+.ghost-btn:disabled { color: var(--muted); cursor: not-allowed; }
+.ghost-btn:disabled:hover { background: transparent; }
 
 /* ---------- 源码面板（Overleaf 左栏） ---------- */
 .source-pane {
@@ -498,6 +502,15 @@ button { font-family: inherit; cursor: pointer; }
 .export-quick {
   display: flex; align-items: center; justify-content: space-between;
   padding: 10px 12px; background: #f8f9fa; border-radius: 8px; font-size: 13px;
+}
+
+/* ---------- 删除项目确认弹窗 ---------- */
+.delete-modal { width: min(520px, 92vw); }
+.delete-body { padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; }
+.delete-warn { margin: 0; font-size: 13px; line-height: 1.6; }
+.delete-dir {
+  margin: 0; padding: 8px 10px; background: #f8f9fa; border-radius: 8px;
+  font-size: 12px; color: var(--muted); word-break: break-all;
 }
 
 .source-modal { height: min(640px, 82vh); }

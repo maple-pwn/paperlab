@@ -150,7 +150,21 @@ def create_project(req: CreateProjectRequest) -> dict[str, Any]:
 
 @app.get("/api/projects/{pid}")
 def get_project(pid: str) -> dict[str, Any]:
-    return ps.project_info(pid)
+    try:
+        return ps.project_info(pid)
+    except ps.NotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.delete("/api/projects/{pid}")
+def delete_project(pid: str) -> dict[str, Any]:
+    """删除项目：源文件、批注与全部 git 历史一并删除，不可恢复。"""
+    try:
+        return ps.delete_project(pid)
+    except ps.NotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ps.ConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @app.get("/api/projects/{pid}/files/{relpath:path}")

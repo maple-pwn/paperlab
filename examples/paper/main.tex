@@ -1,6 +1,8 @@
 \documentclass[11pt]{article}
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
+% 中文排版：ctex 需要 XeLaTeX/LuaLaTeX。显式加载 fontspec，
+% 让 PaperLab（前端 py 与 dsh-paperlab 插件两侧）都识别为需要 -xelatex。
+\usepackage{fontspec}
+\usepackage[UTF8]{ctex}
 \usepackage{amsmath,amssymb}
 \usepackage[a4paper,margin=2.5cm]{geometry}
 \usepackage{graphicx}
