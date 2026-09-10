@@ -47,8 +47,12 @@ def _dot(project: Path) -> Path:
 
 def _run(cmd: list[str], cwd: Path, timeout: int = COMPILE_TIMEOUT) -> tuple[bool, str]:
     try:
+        # 显式 utf-8：Windows + 中文区域设置下 text=True 会用 cp936 解码，而
+        # LaTeX / git 这类工具输出 UTF-8，解码失败会让整个请求 500。
+        # errors="replace" 保证个别非 UTF-8 字节不会打断编译预览。
         proc = subprocess.run(
-            cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout
+            cmd, cwd=cwd, capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=timeout,
         )
     except FileNotFoundError:
         return False, f"命令不存在：{cmd[0]}"
@@ -71,7 +75,7 @@ def _log_digest(log: str, tail_lines: int = 20, err_lines: int = 12) -> str:
     return "\n".join(tail)
 
 
-_XETEX_MARKERS = ("xeCJK", "fontspec", "\\XeTeX", "\\setCJKmainfont", "\\setCJKsansfont")
+_XETEX_MARKERS = ("xeCJK", "ctex", "fontspec", "\\XeTeX", "\\setCJKmainfont", "\\setCJKsansfont")
 
 
 def _needs_xetex(project: Path, main_tex: str) -> bool:
@@ -146,8 +150,12 @@ def _compile_pdf(project: Path, main_tex: str) -> tuple[bool, str, str]:
     return False, "未找到 LaTeX 编译器（latexmk / xelatex / pdflatex / tectonic），请安装 TeX Live 或 tectonic。", "none"
 
 
-def _build_html(project: Path, main_tex: str) -> tuple[str, str]:
-    """生成原始 HTML，返回 (html, 使用的方法)。"""
+def _build_html(project: Path, main_tex: str, needs_xetex: bool = False) -> tuple[str, str]:
+    """生成原始 HTML，返回 (html, 使用的方法)。
+
+    `needs_xetex` 决定 TeX→HTML 转换用哪个引擎：make4ht/htlatex 默认走 pdflatex，
+    遇到 ctex/fontspec 的文档会直接失败，预览于是降级成纯文本。
+    """
     raw = _dot(project) / "preview.raw.html"
 
     # 1) pandoc：效果最好，保留数学公式（MathML，无需联网加载 JS）
@@ -162,23 +170,26 @@ def _build_html(project: Path, main_tex: str) -> tuple[str, str]:
         if ok and raw.exists() and raw.stat().st_size > 0:
             return raw.read_text(encoding="utf-8", errors="replace"), "pandoc"
 
-    # 2) make4ht（TeX Live 自带）
+    # 2) make4ht（TeX Live 自带）；-x 让它用 XeLaTeX 转换中文文档
     if shutil.which("make4ht"):
-        ok, log = _run(["make4ht", "-u", "-m", "draft", main_tex], project)
+        make4ht = ["make4ht", "-x", "-u", "-m", "draft", main_tex] if needs_xetex \
+            else ["make4ht", "-u", "-m", "draft", main_tex]
+        ok, log = _run(make4ht, project)
         if ok:
             for cand in ("main.html", "main.xhtml", "main.htm"):
                 p = project / cand
                 if p.exists():
                     return p.read_text(encoding="utf-8", errors="replace"), "make4ht"
 
-    # 3) htlatex（老版本 TeX Live）
-    if shutil.which("htlatex"):
-        ok, log = _run(["htlatex", main_tex, "html,mathml,charset=utf-8"], project)
+    # 3) htlatex / htxelatex（老版本 TeX Live）
+    tex4ht = "htxelatex" if needs_xetex else "htlatex"
+    if shutil.which(tex4ht):
+        ok, log = _run([tex4ht, main_tex, "html,mathml,charset=utf-8"], project)
         if ok:
             for cand in ("main.html", "main.xhtml", "main.htm"):
                 p = project / cand
                 if p.exists():
-                    return p.read_text(encoding="utf-8", errors="replace"), "htlatex"
+                    return p.read_text(encoding="utf-8", errors="replace"), tex4ht
 
     # 4) pdftotext：从已编译的 PDF 抽取纯文本
     pdf = project / Path(main_tex).with_suffix(".pdf")
@@ -267,8 +278,9 @@ def compile_project(pid: str) -> dict[str, Any]:
     main_tex = ps._detect_main_tex(project, meta)
     meta["mainTex"] = main_tex
 
+    needs_xetex = _needs_xetex(project, main_tex)
     pdf_ok, pdf_log, pdf_tool = _compile_pdf(project, main_tex)
-    html_text, html_tool = _build_html(project, main_tex)
+    html_text, html_tool = _build_html(project, main_tex, needs_xetex)
     _dot(project)
     raw = _dot(project) / "preview.raw.html"
     raw.write_text(html_text, encoding="utf-8")

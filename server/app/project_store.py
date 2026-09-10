@@ -3,9 +3,12 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import shutil
+import stat
 import subprocess
+import sys
 import tarfile
 import uuid
 import zipfile
@@ -45,10 +48,16 @@ def now() -> str:
 
 
 def _git(project: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    # 显式 utf-8：Windows 上 text=True 走的是本地编码（简体中文是 cp936），
+    # 而 git 输出是 UTF-8 —— 提交信息里只要有中文，解码线程就会抛
+    # UnicodeDecodeError，stdout 变成 None，调用方随后 AttributeError。
+    # errors="replace" 兜住工具输出的个别非 UTF-8 字节，不让它崩掉整次请求。
     proc = subprocess.run(
         ["git", "-C", str(project), *args],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=60,
     )
     if check and proc.returncode != 0:
@@ -282,6 +291,39 @@ def create_project(name: str | None = None) -> dict[str, Any]:
     git_init(project)
     snapshot(project, "init: 初始论文")
     return project_info(pid)
+
+
+def _clear_readonly_and_retry(function: Any, path: str, excinfo: Any) -> None:
+    """rmtree 失败时清掉只读位再删一次。
+
+    Windows 上 git 会把 .git 里的对象文件标成只读，`shutil.rmtree` 默认直接抛
+    PermissionError；去掉只读位重试即可。3.12 的 `onexc` 与更早的 `onerror`
+    回调签名一致（第三参数一个是异常对象、一个是 exc_info），这里都不使用。
+    """
+    del excinfo
+    os.chmod(path, stat.S_IWRITE)
+    function(path)
+
+
+def delete_project(pid: str) -> dict[str, Any]:
+    """删除一个论文项目：源文件、批注与全部 git 历史一并删除，不可恢复。
+
+    修订进行中拒绝删除 —— 此时 dsh agent 可能正在写这个目录（以
+    revision-request/result 文件为准，与项目列表里的 running 判断同一套依据）。
+    """
+    project = resolve_project(pid)
+    dot = project / ".paperlab"
+    if (dot / "revision-request.json").exists() and not (dot / "revision-result.json").exists():
+        raise ConflictError("该项目正在执行 AI 修订，请等修订结束后再删除")
+    name = str(load_meta(project).get("name") or pid)
+    try:
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(project, onexc=_clear_readonly_and_retry)
+        else:
+            shutil.rmtree(project, onerror=_clear_readonly_and_retry)
+    except OSError as exc:
+        raise ConflictError(f"删除失败：{exc}（文件可能仍被占用，稍后重试）") from exc
+    return {"id": pid, "name": name, "dir": str(project), "deleted": True}
 
 
 def read_source_file(pid: str, relpath: str) -> str:

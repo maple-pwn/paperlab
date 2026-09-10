@@ -41,6 +41,11 @@ export const api = {
     }),
   getProject: (pid: string) =>
     request<import('./types').ProjectInfo>(`/projects/${pid}`),
+  deleteProject: (pid: string) =>
+    request<{ id: string; name: string; dir: string; deleted: boolean }>(
+      `/projects/${pid}`,
+      { method: 'DELETE' },
+    ),
 
   readFile: (pid: string, relpath: string) =>
     request<{ path: string; content: string }>(

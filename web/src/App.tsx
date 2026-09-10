@@ -54,6 +54,7 @@ export default function App() {
   const [diffOpen, setDiffOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const [sourceOpen, setSourceOpen] = useState(true)
   const [sourceWidth, setSourceWidth] = useState(340)
   const [sideWidth, setSideWidth] = useState(360)
@@ -231,6 +232,26 @@ export default function App() {
     }
   }
 
+  const deleteProject = async () => {
+    if (!pid || !project) return
+    const name = project.name
+    try {
+      await api.deleteProject(pid)
+      setDeleteOpen(false)
+      setProject(null)
+      setAnnotations([])
+      setRevisions(null)
+      setRevisionStatus(null)
+      setRevisionRunning(false)
+      setPid(null)
+      const list = await loadProjects()
+      if (list.length > 0) await selectProject(list[0].id)
+      notify('ok', `已删除项目「${name}」`)
+    } catch (err) {
+      notify('error', err instanceof Error ? err.message : String(err))
+    }
+  }
+
   const startPanelDrag = (e: React.PointerEvent, side: 'source' | 'side') => {
     e.preventDefault()
     const startX = e.clientX
@@ -393,6 +414,18 @@ export default function App() {
               </button>
               <button className="ghost-btn" onClick={() => void copyProjectDir()}>
                 复制目录
+              </button>
+              <button
+                className="ghost-btn danger"
+                disabled={revisionRunning}
+                title={
+                  revisionRunning
+                    ? '正在执行 AI 修订，修订结束后才能删除'
+                    : '删除当前项目（含批注与 git 历史，不可恢复）'
+                }
+                onClick={() => setDeleteOpen(true)}
+              >
+                删除项目
               </button>
               <input
                 ref={fileInputRef}
@@ -643,6 +676,34 @@ export default function App() {
           projectName={project.name}
           onClose={() => setExportOpen(false)}
         />
+      )}
+
+      {/* 删除项目确认：不可恢复操作，必须二次确认 */}
+      {deleteOpen && pid && project && (
+        <div className="modal-backdrop" onClick={() => setDeleteOpen(false)}>
+          <div className="modal delete-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <h3>删除项目「{project.name}」</h3>
+              <button className="icon-btn" onClick={() => setDeleteOpen(false)}>×</button>
+            </div>
+            <div className="delete-body">
+              <p className="delete-warn">
+                此操作不可恢复：项目目录会被整个删除，包含论文源文件、批注记录与全部 git 历史。
+              </p>
+              <p className="delete-dir">{project.dir}</p>
+            </div>
+            <div className="modal-foot">
+              <span className="foot-hint">
+                当前 {project.annotations} 条批注 · {project.revisionCount} 个 git 提交 ——
+                想留档请先「导出」或「复制目录」
+              </span>
+              <button className="secondary-btn" onClick={() => setDeleteOpen(false)}>取消</button>
+              <button className="primary-btn danger-btn" onClick={() => void deleteProject()}>
+                确认删除
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {toast && <div className={`toast ${toast.type}`}>{toast.text}</div>}
